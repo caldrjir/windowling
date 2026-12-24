@@ -84,6 +84,20 @@ the account once signed in), so the response also carries `site`: people online 
 account, else browser), visitors in the last 30 days and in total, and the number of accounts.
 No personal data beyond the user link; presence rows live for a minute.
 
+### Full screen - `static/games/fullscreen.js`
+
+Every game page loads `fullscreen.js` (after `music.js`). Any element with `data-gcfull`
+toggles full screen: the puzzle kit puts one in its top bar, VOIDBORN, STARSPIRE and DRIFTWOOD in
+their settings, Vesnička next to its sound button. `GCFull.mode` says what the button does:
+
+- `api`: the Fullscreen API on the whole page (Android, desktop, iPad). Turned on, it follows the
+  player to the next game in the same tab (`sessionStorage` `gamecenter.fullscreen`): a new page
+  starts in a window and switches back on the first tap, since browsers require a user gesture.
+- `home`: iPhone Safari has full screen only for videos, so the button explains Add to Home
+  Screen; the script adds the hub's manifest and Apple app tags to the game page, so the icon
+  opens the whole Game Center as an app without the browser bars.
+- `null`: already running as an app (`display-mode: standalone|fullscreen`), no button.
+
 ### Background music - `static/games/music.js`
 
 The hub and every game page load `music.js` (after `sync.js`). The synced key

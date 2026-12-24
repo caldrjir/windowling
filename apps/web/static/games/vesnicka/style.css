@@ -19,6 +19,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .season { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--cream); font-weight: 800; font-size: 13px; }
 .season b { font-variant-numeric: tabular-nums; opacity: .8; }
 .icon-btn { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 17px; }
+.icon-btn .gcf-i { display: block; width: 18px; height: 18px; margin: auto; }
 
 /* ── Scéna ── */
 .scene { position: relative; overflow: hidden; background: #8cc6ea; min-height: 0; }

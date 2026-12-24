@@ -283,6 +283,7 @@ const Kit = (() => {
         <div class="k-pill k-shards" title="${L('Hvězdný prach', 'Stardust')}">${icon('gem')}<b id="kShards">0</b></div>
         <button class="k-icon" id="kMusic" aria-label="${L('Hudba', 'Music')}" title="${L('Hudba', 'Music')}">${icon('music')}</button>
         <button class="k-icon" id="kSound" aria-label="${L('Zvuky', 'Sounds')}"></button>
+        ${window.GCFull && window.GCFull.mode ? `<button class="k-icon" id="kFull" data-gcfull>${window.GCFull.icon('ki')}</button>` : ''}
       </header>
       <main id="kView"></main>
       <div id="kModal" hidden></div>
