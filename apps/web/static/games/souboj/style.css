@@ -1,0 +1,8 @@
+/* TANKOVÝ SOUBOJ */
+.tk-art { width: 140px; filter: drop-shadow(0 0 12px #55f6ff44); }
+.tk-field { border-radius: 14px; }
+.tk-help { display: flex; justify-content: space-between; gap: 12px; width: 100%; color: var(--muted); font-size: 12.5px; }
+.tk-help span { display: flex; align-items: center; gap: 6px; }
+.tk-help i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
+.tk-help .tk-l { color: #55f6ff; } .tk-help .tk-r { color: #ff5f7e; }
+.kt-stick.tk-aim i { --a: #ff5f7e; }

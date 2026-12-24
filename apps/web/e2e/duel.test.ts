@@ -385,7 +385,7 @@ async function liveStart(browser: Browser, game: string, diff?: string) {
 const state = (page: Page, expr: string) =>
 	page.evaluate(`JSON.stringify(Kit._test.inst._state()${expr})`);
 
-for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo', 'hokej', 'barvy']) {
+for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo', 'hokej', 'barvy', 'souboj']) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
@@ -536,6 +536,23 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
 			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
 			await w.dispatchEvent('pointerup', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
+		},
+	],
+	[
+		'souboj',
+		'both drive with the left thumb and fire with the right one',
+		async (p, b) => {
+			const w = p.locator('.ka-wrap');
+			const y = b.y + b.height / 2;
+			const lx = b.x + b.width * 0.25;
+			const rx = b.x + b.width * 0.75;
+			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: lx, clientY: y });
+			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: lx + 40, clientY: y });
+			await w.dispatchEvent('pointerdown', { pointerId: 2, clientX: rx, clientY: y });
+			await w.dispatchEvent('pointermove', { pointerId: 2, clientX: rx, clientY: y + 40 });
+			await p.waitForTimeout(500);
+			await w.dispatchEvent('pointerup', { pointerId: 2 });
+			await w.dispatchEvent('pointerup', { pointerId: 1 });
 		},
 	],
 	[
