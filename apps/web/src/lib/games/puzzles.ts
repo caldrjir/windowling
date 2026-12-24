@@ -3434,4 +3434,134 @@ export const PUZZLE_GAMES: Game[] = [
 			}
 		},
 	},
+	{
+		id: 'basty',
+		online: 'live',
+		title: 'BAŠTY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Spolu postavte věže a ubraňte reaktor.',
+		description:
+			'Kooperativní tower defense jen online pro 2 až 4 hráče, dělaná na mobil. Nepřátelé jdou dvěma cestami, které se slévají k reaktoru. Každý hráč staví jiné věže (laser, plazma, mráz, blesk), takže žádnou vlnu neubrání sám: domlouvejte se, stavějte věže vedle sebe pro silnější spojení, vylepšujte si je navzájem a posílejte si zlato. 15 vln, tři mapy, dvě obtížnosti.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý staví jiné věže',
+			'6 druhů nepřátel a bossové',
+			'15 vln, 3 mapy',
+		],
+		en: {
+			tagline: 'Build towers together and hold the reactor.',
+			description:
+				"A cooperative online-only tower defence for 2 to 4 players, made for phones. Enemies march down two roads that merge at the reactor. Every player builds different towers (laser, plasma, frost, lightning), so nobody holds a wave alone: talk, build next to each other for stronger links, upgrade each other's towers and send each other gold. 15 waves, three maps, two difficulties.",
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different tower set each',
+				'6 enemy kinds and bosses',
+				'15 waves, 3 maps',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/basty/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.basty',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#120d34';
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w / 7, h / 5);
+			const ox = (w - s * 7) / 2;
+			const oy = (h - s * 5) / 2;
+			const at = (x: number, y: number): [number, number] => [
+				ox + (x + 0.5) * s,
+				oy + (y + 0.5) * s,
+			];
+			// the road: two branches merge and run to the reactor
+			const road: [number, number][] = [
+				[0, 0],
+				[0, 2],
+				[3, 2],
+				[3, 4],
+				[6, 4],
+			];
+			const branch: [number, number][] = [
+				[6, 0],
+				[6, 2],
+				[3, 2],
+			];
+			ctx.lineJoin = 'round';
+			ctx.lineCap = 'round';
+			for (const path of [road, branch]) {
+				ctx.strokeStyle = '#231b5c';
+				ctx.lineWidth = s * 0.7;
+				ctx.beginPath();
+				path.forEach(([x, y], i) => (i ? ctx.lineTo(...at(x, y)) : ctx.moveTo(...at(x, y))));
+				ctx.stroke();
+			}
+			// reactor
+			const [rx, ry] = at(6, 4);
+			const glow = ctx.createRadialGradient(rx, ry, 0, rx, ry, s * 0.8);
+			glow.addColorStop(0, '#fff2c4');
+			glow.addColorStop(0.4, '#ffd166');
+			glow.addColorStop(1, 'rgba(255,209,102,0)');
+			ctx.fillStyle = glow;
+			ctx.fillRect(rx - s, ry - s, s * 2, s * 2);
+			// towers of two players, linked
+			const towers: [number, number, string, string][] = [
+				[1, 1, '#55f6ff', '#55f6ff'],
+				[2, 1, '#ff4fd8', '#ff4fd8'],
+				[4, 3, '#ffd166', '#55f6ff'],
+				[4, 1, '#7dff9b', '#ff4fd8'],
+			];
+			ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+			ctx.lineWidth = Math.max(2, s * 0.06);
+			ctx.beginPath();
+			ctx.moveTo(...at(1, 1));
+			ctx.lineTo(...at(2, 1));
+			ctx.stroke();
+			for (const [x, y, c, owner] of towers) {
+				const [cx, cy] = at(x, y);
+				ctx.fillStyle = '#0d0a2a';
+				ctx.strokeStyle = owner;
+				ctx.lineWidth = Math.max(2, s * 0.06);
+				ctx.fillRect(cx - s * 0.38, cy - s * 0.38, s * 0.76, s * 0.76);
+				ctx.strokeRect(cx - s * 0.38, cy - s * 0.38, s * 0.76, s * 0.76);
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(cx, cy, s * 0.18, 0, TAU);
+				ctx.fill();
+			}
+			// marching enemies along the road
+			const pts = road.slice(1).reduce<[number, number][]>(
+				(acc, p, i) => {
+					const a = road[i] ?? p;
+					for (let k = 1; k <= 8; k++)
+						acc.push([a[0] + ((p[0] - a[0]) * k) / 8, a[1] + ((p[1] - a[1]) * k) / 8]);
+					return acc;
+				},
+				[[0, 0]],
+			);
+			for (let i = 0; i < 4; i++) {
+				const k = Math.floor((t * 6 + i * 7) % pts.length);
+				const p = pts[k] ?? [0, 0];
+				const [ex, ey] = at(p[0], p[1]);
+				ctx.fillStyle = i === 2 ? '#ff9f43' : '#e8e6ff';
+				ctx.beginPath();
+				ctx.arc(ex, ey, s * 0.13, 0, TAU);
+				ctx.fill();
+			}
+			// a laser beam from the first tower
+			const k = Math.floor((t * 6) % pts.length);
+			const target = pts[k] ?? [0, 0];
+			const [bx, by] = at(1, 1);
+			const [tx, ty] = at(target[0], target[1]);
+			ctx.strokeStyle = 'rgba(85,246,255,0.7)';
+			ctx.lineWidth = Math.max(1.5, s * 0.05);
+			ctx.beginPath();
+			ctx.moveTo(bx, by);
+			ctx.lineTo(tx, ty);
+			ctx.stroke();
+		},
+	},
 ];

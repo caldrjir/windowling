@@ -385,7 +385,17 @@ async function liveStart(browser: Browser, game: string, diff?: string) {
 const state = (page: Page, expr: string) =>
 	page.evaluate(`JSON.stringify(Kit._test.inst._state()${expr})`);
 
-for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo', 'hokej', 'barvy', 'souboj']) {
+for (const game of [
+	'postreh',
+	'soucty',
+	'paprsky',
+	'stopy',
+	'sumo',
+	'hokej',
+	'barvy',
+	'souboj',
+	'basty',
+]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
@@ -514,6 +524,24 @@ test(
 // Action games: inputs stream through the room; each phone's state must equal a clean replay of the log.
 type Box = { x: number; y: number; width: number; height: number };
 const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
+	[
+		'basty',
+		'each builds a tower with two taps',
+		async (p) => {
+			const me = (await p.evaluate('Kit._test.inst._game.me')) as number;
+			const at = (await p.evaluate(`Kit._test.inst._tileAt(${me * 9 + 4})`)) as {
+				x: number;
+				y: number;
+			};
+			const cv = p.locator('.ka-canvas');
+			await cv.dispatchEvent('pointerdown', { clientX: at.x, clientY: at.y });
+			await cv.dispatchEvent('pointerup', { clientX: at.x, clientY: at.y });
+			const build = p.locator('.bs-pop button[data-op="b"]:not([disabled])').first();
+			await build.click();
+			await build.click();
+			await expect(p.locator('.bs-pop')).toBeHidden();
+		},
+	],
 	[
 		'stopy',
 		'Ann holds the left half, Bob the right one',
