@@ -14,7 +14,9 @@ import {
 	LIVE_MIN,
 	LIVE_NEXT_AFTER,
 	MAX_ACTS,
+	MAX_ACTS_FAST,
 	MAX_ACTS_PER_PLAYER,
+	MAX_ACTS_PER_PLAYER_FAST,
 	MAX_MOVES,
 	MAX_MOVES_SIZE,
 	MAX_RACERS,
@@ -83,6 +85,18 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 export class DuelRoom extends DurableObject<DuelEnv> {
 	/** Live rooms: last act per private player id (in memory; a reset on hibernation is harmless). */
 	private lastAct = new Map<string, number>();
+	/**
+	 * Live rounds: the act log's counters, kept in memory so an act costs one insert (action
+	 * games send ~15 per second per player). Rebuilt from SQL after a wake or a new round.
+	 */
+	private log: {
+		round: number;
+		startAt: number;
+		next: number;
+		lastAt: number;
+		total: number;
+		own: Map<string, number>;
+	} | null = null;
 
 	constructor(ctx: DurableObjectState, env: DuelEnv) {
 		super(ctx, env);
@@ -330,6 +344,31 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 	}
 	private clearActs(): void {
 		this.sql().exec('DELETE FROM acts');
+		this.log = null;
+	}
+	private counters(round: Round) {
+		const log = this.log;
+		if (log && log.round === round.n && log.startAt === round.startAt) return log;
+		const sql = this.sql();
+		const top = sql
+			.exec<{ n: number | null; at: number | null; c: number }>(
+				'SELECT max(n) AS n, max(at) AS at, count(*) AS c FROM acts',
+			)
+			.one();
+		const own = new Map<string, number>();
+		for (const r of sql
+			.exec<{ id: string; c: number }>('SELECT id, count(*) AS c FROM acts GROUP BY id')
+			.toArray())
+			own.set(r.id, r.c);
+		this.log = {
+			round: round.n,
+			startAt: round.startAt ?? 0,
+			next: (top.n ?? -1) + 1,
+			lastAt: top.at ?? 0,
+			total: top.c,
+			own,
+		};
+		return this.log;
 	}
 	private acts(): Act[] {
 		return this.sql()
@@ -357,26 +396,27 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			if (now - (this.lastAct.get(pid) ?? 0) < ACT_GAP) return;
 			this.lastAct.set(pid, now);
 		}
-		const sql = this.sql();
-		const top = sql
-			.exec<{ n: number | null; at: number | null; c: number }>(
-				'SELECT max(n) AS n, max(at) AS at, count(*) AS c FROM acts',
-			)
-			.one();
-		if (top.c >= MAX_ACTS) return;
-		if (!system) {
-			const own = sql
-				.exec<{ c: number }>('SELECT count(*) AS c FROM acts WHERE id = ?', player.id)
-				.one();
-			if (own.c >= MAX_ACTS_PER_PLAYER) return;
-		}
+		const log = this.counters(round);
+		if (log.total >= (meta.fast ? MAX_ACTS_FAST : MAX_ACTS)) return;
+		const own = log.own.get(player.id) ?? 0;
+		if (!system && own >= (meta.fast ? MAX_ACTS_PER_PLAYER_FAST : MAX_ACTS_PER_PLAYER)) return;
 		const act: Act = {
-			n: (top.n ?? -1) + 1,
+			n: log.next,
 			id: player.id,
 			a,
-			at: Math.max(now - round.startAt, top.at ?? 0),
+			at: Math.max(now - round.startAt, log.lastAt),
 		};
-		sql.exec('INSERT INTO acts (n, id, a, at) VALUES (?, ?, ?, ?)', act.n, act.id, act.a, act.at);
+		this.sql().exec(
+			'INSERT INTO acts (n, id, a, at) VALUES (?, ?, ?, ?)',
+			act.n,
+			act.id,
+			act.a,
+			act.at,
+		);
+		log.next++;
+		log.total++;
+		log.lastAt = act.at;
+		log.own.set(player.id, own + 1);
 		this.broadcast({ t: 'act', ...act });
 	}
 
@@ -412,7 +452,7 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			const full =
 				meta.kind === 'turn'
 					? seat === null
-					: this.online().size >= MAX_RACERS || count >= MAX_RACERS * 4;
+					: this.online().size >= (meta.max ?? MAX_RACERS) || count >= MAX_RACERS * 4;
 			if (full) {
 				ws.send(JSON.stringify({ t: 'full' }));
 				ws.close(4000, 'full');
@@ -558,7 +598,8 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			meta.kind === 'turn'
 				? Object.keys(players).length < 2
 				: round.startAt === null || round.over !== null;
-		if (!meta.open || !here.length || !joinable || here.length >= MAX_RACERS) {
+		const max = meta.kind === 'turn' ? 2 : (meta.max ?? MAX_RACERS);
+		if (!meta.open || !here.length || !joinable || here.length >= max) {
 			await this.lobby().remove(meta.code);
 			return;
 		}
@@ -569,7 +610,7 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			diff: round.diff,
 			host: here.sort(([, a], [, b]) => a.joinedAt - b.joinedAt)[0]?.[1].nick ?? meta.host,
 			players: here.length,
-			max: meta.kind === 'turn' ? 2 : MAX_RACERS,
+			max,
 		});
 	}
 }

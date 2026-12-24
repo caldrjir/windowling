@@ -38,6 +38,9 @@ export const COUNTDOWN = 3500;
 /** Live rooms: the act log of one round, per player and in total, and the minimum gap. */
 export const MAX_ACTS = 4000;
 export const MAX_ACTS_PER_PLAYER = 800;
+/** Fast live rooms (action games: a stream of inputs at up to ~15 Hz per player). */
+export const MAX_ACTS_FAST = 16000;
+export const MAX_ACTS_PER_PLAYER_FAST = 4000;
 export const ACT_GAP = 25;
 export const MAX_ACT = 120;
 /** Live rooms start with at least this many players. */
@@ -56,6 +59,10 @@ export interface RoomMeta {
 	/** Listed in the lobby for anybody to join. */
 	open: boolean;
 	created: number;
+	/** Live rooms: most players at once (2..MAX_RACERS, default MAX_RACERS). */
+	max?: number;
+	/** Live rooms for action games: higher act limits. */
+	fast?: boolean;
 }
 
 export type ClientMessage =
@@ -176,7 +183,18 @@ export function parseCreate(body: unknown): Omit<RoomMeta, 'code' | 'created'> |
 		diff = match(DIFF_RE, b.diff);
 	const kind = b.kind === 'turn' || b.kind === 'race' || b.kind === 'live' ? b.kind : null;
 	if (!game || !diff || !kind) return null;
-	return { game, kind, diff, host: cleanNick(b.nick), open: b.open !== false };
+	const meta: Omit<RoomMeta, 'code' | 'created'> = {
+		game,
+		kind,
+		diff,
+		host: cleanNick(b.nick),
+		open: b.open !== false,
+	};
+	if (kind === 'live') {
+		meta.max = int(b.max, 2, MAX_RACERS) ?? MAX_RACERS;
+		if (b.fast === true) meta.fast = true;
+	}
+	return meta;
 }
 
 /** The game in a lobby query, or null. */

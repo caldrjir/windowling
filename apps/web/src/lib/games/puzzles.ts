@@ -828,7 +828,7 @@ const versusLabels = {
 	achievements: ['Úspěchy', 'Achievements'],
 } satisfies Record<string, [string, string]>;
 
-/** Online-only live games (Postřeh, Součty, Paprsky): games played and online wins. */
+/** Online-only live and action games: games played and online wins. */
 const liveLabels = {
 	solved: ['Odehrané hry', 'Games played'],
 	online: ['Výhry online', 'Online wins'],
@@ -3029,6 +3029,116 @@ export const PUZZLE_GAMES: Game[] = [
 				ctx.lineTo(gx + s * 0.25, b.y);
 				ctx.lineTo(gx, b.y + s * 0.3);
 				ctx.lineTo(gx - s * 0.25, b.y);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'stopy',
+		online: 'live',
+		title: 'SVĚTELNÉ STOPY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Uzavři soupeřům cestu.',
+		description:
+			'Akční hra jen online pro 2 až 6 hráčů. Tvoje světlo jede pořád vpřed a táhne za sebou stopu, držením levé nebo pravé půlky displeje zatáčíš. Kdo narazí do stopy nebo do zdi, vypadává, poslední ve hře bere kolo. Zápas do 3 vyhraných kol.',
+		genres: ['Jen online', 'Akce', '2–6 hráčů'],
+		features: [
+			'2–6 hráčů naráz',
+			'Ovládání jedním prstem',
+			'Krátká napínavá kola',
+			'Plynulé i na horším signálu',
+		],
+		en: {
+			tagline: 'Cut the others off.',
+			description:
+				'An online-only action game for 2 to 6 players. Your light keeps moving and leaves a trail; hold the left or right half of the screen to turn. Hit a trail or a wall and you are out; the last one riding takes the round. First to 3 rounds wins.',
+			genres: ['Online only', 'Action', '2–6 players'],
+			features: [
+				'2–6 players at once',
+				'One-finger controls',
+				'Short, tense rounds',
+				'Smooth on a weaker signal',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/stopy/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.stopy',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#05040f';
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w, h) / 12;
+			ctx.strokeStyle = 'rgba(120,140,255,0.08)';
+			ctx.lineWidth = 1;
+			for (let x = 0; x < w; x += s) {
+				ctx.beginPath();
+				ctx.moveTo(x, 0);
+				ctx.lineTo(x, h);
+				ctx.stroke();
+			}
+			for (let y = 0; y < h; y += s) {
+				ctx.beginPath();
+				ctx.moveTo(0, y);
+				ctx.lineTo(w, y);
+				ctx.stroke();
+			}
+			// two trails grow along fixed routes, then start over
+			const routes: [string, [number, number][]][] = [
+				[
+					'#55f6ff',
+					[
+						[0.08, 0.85],
+						[0.45, 0.85],
+						[0.45, 0.35],
+						[0.8, 0.35],
+						[0.8, 0.12],
+					],
+				],
+				[
+					'#ff4fd8',
+					[
+						[0.92, 0.6],
+						[0.62, 0.6],
+						[0.62, 0.92],
+						[0.25, 0.92],
+						[0.25, 0.2],
+					],
+				],
+			];
+			const k = (t * 0.25) % 1;
+			for (const [color, pts] of routes) {
+				let len = 0;
+				for (let i = 1; i < pts.length; i++) {
+					const a = pts[i - 1] ?? [0, 0];
+					const b = pts[i] ?? [0, 0];
+					len += Math.abs(b[0] - a[0]) * w + Math.abs(b[1] - a[1]) * h;
+				}
+				let left = len * k;
+				ctx.strokeStyle = color;
+				ctx.lineWidth = Math.max(2, s * 0.22);
+				ctx.lineCap = 'round';
+				ctx.lineJoin = 'round';
+				ctx.beginPath();
+				const first = pts[0] ?? [0, 0];
+				ctx.moveTo(first[0] * w, first[1] * h);
+				let hx = first[0] * w;
+				let hy = first[1] * h;
+				for (let i = 1; i < pts.length && left > 0; i++) {
+					const a = pts[i - 1] ?? [0, 0];
+					const b = pts[i] ?? [0, 0];
+					const seg = Math.abs(b[0] - a[0]) * w + Math.abs(b[1] - a[1]) * h;
+					const f = Math.min(1, left / seg);
+					hx = (a[0] + (b[0] - a[0]) * f) * w;
+					hy = (a[1] + (b[1] - a[1]) * f) * h;
+					ctx.lineTo(hx, hy);
+					left -= seg;
+				}
+				ctx.stroke();
+				ctx.fillStyle = '#fff';
+				ctx.beginPath();
+				ctx.arc(hx, hy, s * 0.28, 0, TAU);
 				ctx.fill();
 			}
 		},
