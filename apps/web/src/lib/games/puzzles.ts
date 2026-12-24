@@ -3144,6 +3144,87 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'souboj',
+		online: 'live',
+		title: 'TANKOVÝ SOUBOJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Tanky v bludišti, střely se odrážejí.',
+		description:
+			'Akční hra jen online pro 2 až 4 hráče. Malé tanky v bludišti viděném shora: levý palec řídí, pravý míří a střílí. Střely se odrážejí od zdí a můžou se vrátit i na tebe. Poslední tank v kole bere bod, každé kolo je nové bludiště, hraje se do 5 bodů.',
+		genres: ['Jen online', 'Akce', '2–4 hráči'],
+		features: [
+			'2–4 hráči naráz',
+			'Dva palce: jízda a míření',
+			'Odrážející se střely',
+			'Nové bludiště každé kolo',
+		],
+		en: {
+			tagline: 'Tanks in a maze, bouncing shots.',
+			description:
+				'An online-only action game for 2 to 4 players. Small tanks in a maze seen from above: the left thumb drives, the right one aims and fires. Shots bounce off the walls and can come back at you. The last tank in a round scores, every round has a new maze, first to 5 points.',
+			genres: ['Online only', 'Action', '2–4 players'],
+			features: [
+				'2–4 players at once',
+				'Two thumbs: drive and aim',
+				'Bouncing shots',
+				'A new maze every round',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/souboj/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.souboj',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0e0b2a';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const s = m / 6;
+			const ox = (w - s * 6) / 2;
+			const oy = (h - s * 6) / 2;
+			ctx.strokeStyle = '#55f6ff';
+			ctx.lineWidth = Math.max(2, s * 0.14);
+			ctx.lineCap = 'square';
+			const walls: [number, number, number, number][] = [
+				[0, 0, 6, 0],
+				[6, 0, 6, 6],
+				[6, 6, 0, 6],
+				[0, 6, 0, 0],
+				[2, 0, 2, 2],
+				[0, 4, 3, 4],
+				[4, 2, 4, 5],
+				[4, 2, 6, 2],
+			];
+			ctx.beginPath();
+			for (const [a, b, c, d] of walls) {
+				ctx.moveTo(ox + a * s, oy + b * s);
+				ctx.lineTo(ox + c * s, oy + d * s);
+			}
+			ctx.stroke();
+			const tank = (x: number, y: number, a: number, c: string) => {
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.rotate(a);
+				ctx.fillStyle = c;
+				ctx.fillRect(-s * 0.32, -s * 0.26, s * 0.64, s * 0.52);
+				ctx.fillStyle = '#fff';
+				ctx.fillRect(0, -s * 0.07, s * 0.5, s * 0.14);
+				ctx.restore();
+			};
+			tank(ox + s * 1, oy + s * 1, 0.6 + Math.sin(t) * 0.3, '#ff4fd8');
+			tank(ox + s * 5, oy + s * 5, Math.PI + 0.5 + Math.sin(t * 1.2) * 0.3, '#ffd166');
+			// a bouncing shot
+			const k = (t * 0.35) % 1;
+			const bx = k < 0.5 ? 1.4 + k * 2 * 2.2 : 3.6 - (k - 0.5) * 2 * 1.6;
+			const by = k < 0.5 ? 1.3 + k * 2 * 1.2 : 2.5 + (k - 0.5) * 2 * 2.2;
+			ctx.fillStyle = '#fff';
+			ctx.beginPath();
+			ctx.arc(ox + bx * s, oy + by * s, s * 0.08, 0, TAU);
+			ctx.fill();
+		},
+	},
+	{
 		id: 'barvy',
 		online: 'live',
 		title: 'BAREVNÁ BITVA',
