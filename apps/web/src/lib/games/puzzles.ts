@@ -3144,6 +3144,83 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'lano',
+		online: 'live',
+		title: 'DVA NA LANĚ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Dva lezci na laně utíkají před lávou.',
+		description:
+			'Kooperativní akční hra jen online pro dva. Jste lezci svázaní lanem a skáčete prakem z chytu na chyt, zatímco zespodu stoupá láva. Lano vás podrží, když parťák mine, ale taky nedovolí skočit moc daleko. Domlouvejte se, lezte střídavě a dostaňte se spolu na vrchol.',
+		genres: ['Jen online', 'Spolupráce', '2 hráči'],
+		features: ['Hrajete spolu', 'Skoky prakem', 'Lano jako kyvadlo', 'Stoupající láva'],
+		en: {
+			tagline: 'Two climbers on a rope outrun the lava.',
+			description:
+				'A cooperative online-only action game for two. You are climbers tied with a rope, slingshotting from hold to hold while lava rises below. The rope catches you when your partner misses, but it also stops you jumping too far. Talk, take turns and reach the summit together.',
+			genres: ['Online only', 'Co-op', '2 players'],
+			features: ['Play together', 'Slingshot jumps', 'A rope that swings', 'Rising lava'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/lano/index.html',
+		colors: ['#ff5a2a', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.lano',
+		cover(ctx, w, h, t) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, '#120c2e');
+			g.addColorStop(1, '#2a0f24');
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const holds: [number, number][] = [
+				[0.3, 0.68],
+				[0.62, 0.48],
+				[0.4, 0.3],
+				[0.7, 0.16],
+			];
+			ctx.fillStyle = '#6e64c8';
+			for (const [x, y] of holds) {
+				ctx.beginPath();
+				ctx.ellipse(w * x, h * y, m * 0.05, m * 0.032, 0, 0, TAU);
+				ctx.fill();
+			}
+			const swing = Math.sin(t * 1.6) * 0.08;
+			const ax = w * 0.62;
+			const ay = h * 0.44;
+			const bx = w * (0.4 + swing);
+			const by = h * (0.62 - Math.abs(swing) * 0.3);
+			ctx.strokeStyle = '#e8e2ff';
+			ctx.lineWidth = Math.max(1.5, m * 0.012);
+			ctx.beginPath();
+			ctx.moveTo(ax, ay);
+			ctx.lineTo(bx, by);
+			ctx.stroke();
+			for (const [x, y, c] of [
+				[ax, ay, '#ff4fd8'],
+				[bx, by, '#55f6ff'],
+			] as [number, number, string][]) {
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, m * 0.055, 0, TAU);
+				ctx.fill();
+			}
+			const ly = h * (0.86 - 0.03 * Math.sin(t));
+			const lg = ctx.createLinearGradient(0, ly, 0, h);
+			lg.addColorStop(0, '#ffb347');
+			lg.addColorStop(0.3, '#ff5a2a');
+			lg.addColorStop(1, '#7a1020');
+			ctx.fillStyle = lg;
+			ctx.beginPath();
+			ctx.moveTo(0, h);
+			for (let x = 0; x <= w; x += w / 12)
+				ctx.lineTo(x, ly + Math.sin(x * 0.05 + t * 2) * m * 0.015);
+			ctx.lineTo(w, h);
+			ctx.closePath();
+			ctx.fill();
+		},
+	},
+	{
 		id: 'panika',
 		online: 'live',
 		title: 'PANIKA NA LODI',
