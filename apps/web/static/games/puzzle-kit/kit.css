@@ -289,3 +289,17 @@ main#kView { position: relative; z-index: 2; padding: 6px max(14px, env(safe-are
 .lv-score em { font-style: normal; font-family: var(--f-d); font-variant-numeric: tabular-nums; }
 .k-onbar.live { justify-content: flex-end; margin-bottom: 2px; padding: 0; background: none; box-shadow: none; }
 .k-onbar.live .k-btn { padding: 6px 10px; }
+/* Akční hry (touch.js, action.js): páčka, ovládací plochy, odpočet */
+.kt-stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; pointer-events: none; z-index: 5;
+  background: radial-gradient(circle, rgba(255,255,255,.08), rgba(255,255,255,.02) 70%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
+.kt-stick[hidden] { display: none; }
+.kt-stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--a) 60%); box-shadow: 0 0 18px var(--a); }
+.ka-stage { position: relative; display: grid; justify-items: center; gap: 8px; width: 100%; user-select: none; -webkit-user-select: none; }
+.ka-canvas { display: block; border-radius: 18px; box-shadow: 0 0 0 6px rgba(6,4,18,.55), inset 0 0 0 1px var(--line), 0 0 0 7px var(--line-2), 0 30px 70px -30px var(--a); touch-action: none; }
+.ka-over { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px; pointer-events: none; }
+.ka-over b { font-family: var(--f-d); font-size: clamp(32px, 11vw, 64px); text-shadow: 0 0 24px var(--pc, var(--a)); color: var(--pc, #fff); }
+.ka-over span { color: #fff; opacity: .85; font-weight: 600; text-shadow: 0 2px 8px #000; }
+.ka-sync { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.6); font-size: 12px; color: var(--muted); }
+.ka-sync[hidden] { display: none; }
+.ka-hud { width: 100%; }

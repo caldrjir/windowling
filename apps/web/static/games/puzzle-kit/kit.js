@@ -730,6 +730,8 @@ const Kit = (() => {
   const pid = () => { let p = ''; try { p = localStorage.getItem('gamecenter.pid') || ''; } catch (e) { /* bez úložiště */ } if (!/^[a-zA-Z0-9]{12,40}$/.test(p)) { p = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join(''); try { localStorage.setItem('gamecenter.pid', p); } catch (e) { /* bez úložiště */ } } return p; };
   const nick = () => { if (!META.nick) { META.nick = `${L('Hvězdář', 'Stargazer')} ${100 + Math.floor(Math.random() * 900)}`; saveMeta(); } return META.nick; };
   const liveMin = () => Math.max(2, (DEF.online && DEF.online.min) || 2);
+  const liveMax = () => Math.min(8, (DEF.online && DEF.online.max) || 8);
+  const players_ = () => (liveMin() === liveMax() ? `${liveMax()}` : `${liveMin()}–${liveMax()}`);
   const isLive = () => !!(ON.meta && ON.meta.kind === 'live');
   const onDiffs = () => DEF.diffs.filter(d => !DEF.online.diffs || DEF.online.diffs.includes(d.id));
   const serverNow = () => Date.now() + ON.offset;
@@ -778,7 +780,7 @@ const Kit = (() => {
     if (!DEF.online) return '';
     const o = onStats(), turn = DEF.online.kind === 'turn', live = DEF.online.kind === 'live', coop = live && DEF.online.coop;
     const big = turn ? L('Partie s živým soupeřem', 'Play a live opponent') : coop ? L('Hrajete spolu', 'Play together') : live ? L('Živá hra pro více hráčů', 'Live multiplayer') : L('Závod na stejném zadání', 'Race on the same puzzle');
-    const note = turn ? L('Pošli kód kamarádovi, nebo se přidej k otevřené hře.', 'Send a code to a friend or join an open game.') : live ? L(`${liveMin()}–8 hráčů naráz. Pošli kód kamarádům, nebo se přidej k otevřené hře.`, `${liveMin()}–8 players at once. Send a code to friends or join an open game.`) : L('Až 8 hráčů, stejné zadání, kdo dřív vyřeší, vyhrává.', 'Up to 8 players on the same puzzle; first to solve wins.');
+    const note = turn ? L('Pošli kód kamarádovi, nebo se přidej k otevřené hře.', 'Send a code to a friend or join an open game.') : live ? L(`${players_()} ${liveMax() <= 4 && liveMin() === liveMax() ? 'hráči' : 'hráčů'} naráz. Pošli kód kamarádům, nebo se přidej k otevřené hře.`, `${players_()} players at once. Send a code to friends or join an open game.`) : L('Až 8 hráčů, stejné zadání, kdo dřív vyřeší, vyhrává.', 'Up to 8 players on the same puzzle; first to solve wins.');
     return card('k-online' + (DEF.onlineOnly ? ' k-wide' : ''), `
       <div class="k-card-h">${icon('users')}<span>Online</span><em class="k-live">${icon('dot', 'tiny')}${L('živě', 'live')}</em></div>
       <b class="k-big">${big}</b>
@@ -815,7 +817,7 @@ const Kit = (() => {
       SOUND.ui(); saveNick(); $('#kCreate').disabled = true;
       const diff = turn ? 'online' : (document.querySelector('.k-chip.on') || {}).dataset?.diff || diffs[0].id;
       try {
-        const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: DEF.id, kind: DEF.online.kind, diff, nick: nick(), open: $('#kOpen').checked }) });
+        const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: DEF.id, kind: DEF.online.kind, diff, nick: nick(), open: $('#kOpen').checked, max: DEF.online.max, fast: !!DEF.online.fast }) });
         const body = await res.json(); if (!res.ok || !body.code) throw new Error(body.error || res.status);
         connect(body.code);
       } catch (e) { toast(L('Hru se nepodařilo založit', 'Could not create the game')); if ($('#kCreate')) $('#kCreate').disabled = false; }
@@ -963,7 +965,7 @@ const Kit = (() => {
       <div class="k-codebox"><span class="k-eyebrow">${L('Kód hry', 'Game code')}</span><b id="kRoomCode">${ON.code}</b><button class="k-btn" id="kShare">${icon('link')} ${L('Kopírovat odkaz', 'Copy link')}</button></div>
       <p class="k-muted k-status">${status}</p>
       <div class="k-grid">
-        ${card('', `<div class="k-card-h">${icon('users')}<span>${L('Hráči', 'Players')}</span><em>${ON.players.filter(p => p.online).length}${turn ? '/2' : '/8'}</em></div>
+        ${card('', `<div class="k-card-h">${icon('users')}<span>${L('Hráči', 'Players')}</span><em>${ON.players.filter(p => p.online).length}${turn ? '/2' : '/' + (m && m.max || 8)}</em></div>
           <ul class="k-plist">${ON.players.map(p => `<li class="${p.online ? '' : 'off'}">${turn && p.seat != null && r ? `<i class="k-side ${(p.seat === firstSeat()) ? 'w' : 'b'}"></i>` : icon(p.host ? 'crown' : 'user', 'tiny')}<b>${esc(p.nick)}</b>${p.id === ON.me ? `<small>${L('ty', 'you')}</small>` : ''}${p.online ? '' : `<small>${L('offline', 'offline')}</small>`}</li>`).join('')}</ul>
           ${!turn && iHost && !running ? `<div class="k-chips" ${onDiffs().length < 2 ? 'hidden' : ''}>${onDiffs().map(d => `<button class="k-chip ${r && d.id === r.diff ? 'on' : ''}" data-diff="${d.id}">${d.name}</button>`).join('')}</div>
             <div class="k-row"><button class="k-btn primary" id="kStart" ${few ? 'disabled' : ''}>${icon('play')} ${L('Odstartovat', 'Start')}</button></div>` : ''}
@@ -1041,7 +1043,7 @@ const Kit = (() => {
     const ids = Object.keys(r.results).sort();
     ON.liveN = ON.acts.length;
     return {
-      live: true, me: ON.me, startAt: r.startAt, coop: !!DEF.online.coop,
+      live: true, me: ON.me, startAt: r.startAt, seed: r.seed, coop: !!DEF.online.coop,
       players: ids.map(id => ({ id, nick: names[id] || '?' })),
       acts: ON.acts.slice(),
       now: () => serverNow() - r.startAt,

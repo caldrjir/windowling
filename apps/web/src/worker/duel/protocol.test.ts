@@ -20,7 +20,17 @@ describe('duel protocol', () => {
 		expect(msg({ t: 'act', a: 'x'.repeat(121) })).toBeNull();
 		expect(msg({ t: 'act', a: '~off' })).toBeNull();
 		expect(msg({ t: 'act', a: '' })).toBeNull();
-		expect(parseCreate({ game: 'postreh', kind: 'live', diff: 'normal' })?.kind).toBe('live');
+		expect(parseCreate({ game: 'postreh', kind: 'live', diff: 'normal' })).toMatchObject({
+			kind: 'live',
+			max: 8,
+		});
+		expect(
+			parseCreate({ game: 'hokej', kind: 'live', diff: 'normal', max: 2, fast: true }),
+		).toMatchObject({ max: 2, fast: true });
+		expect(parseCreate({ game: 'hokej', kind: 'live', diff: 'normal', max: 12 })?.max).toBe(8);
+		expect(parseCreate({ game: 'sachy', kind: 'turn', diff: 'online', max: 2 })?.max).toBe(
+			undefined,
+		);
 	});
 
 	it('makes readable room codes', () => {
