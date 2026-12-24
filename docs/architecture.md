@@ -301,7 +301,7 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     A player is identified by a private per-browser id (`gamecenter.pid`), so a reload or a
     dropped connection rejoins the same seat. Chat keeps the last 30 lines. An empty room
     deletes itself after a day (alarm).
-  - **live** (Postřeh, Součty, Paprsky; online-only games for 2-8 players): a race round plus an
+  - **live** (Postřeh, Součty, Paprsky, Kresli a hádej; online-only games for 2-8 players): a race round plus an
     ordered act log. The room numbers every `act`, stamps it with its own clock (`at`, ms since the
     start, never decreasing) and sends it to everybody, the sender included. Acts live in the SQLite
     table `acts` (one round at a time); a player that joins or reloads mid-round gets the whole log in
@@ -312,6 +312,11 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     Clients (`static/games/puzzle-kit/live.js`) run the game as a pure function of the log
     (`init` + `apply(state, act)`), time-based rules use `act.at`, so everybody sees the same state;
     each player reports their own score, and co-op games (`online.coop`) report the team score.
+    Kresli a hádej streams the drawing as acts (stroke chunks of up to 40 points, 0..4095 per
+    coordinate in two base64 characters, each chunk keyed and starting at the previous chunk's last
+    point, so a resent duplicate is dropped and a lost one leaves a straight line); it creates its room
+    with `fast: true` for the higher act limits. Guesses are acts too, with diacritics escaped to fit the
+    act alphabet.
   - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej, Barevná bitva, Tankový souboj, Obrana jádra, Panika na lodi, Dva na laně, Bašty): the same room created with `fast: true`
     (4000 acts per player, 16000 per round) and `max` players. An act is an input,
     `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
