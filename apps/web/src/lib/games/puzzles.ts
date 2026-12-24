@@ -3144,6 +3144,76 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'jadro',
+		online: 'live',
+		title: 'OBRANA JÁDRA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Spolu ubraňte jádro před 10 vlnami.',
+		description:
+			'Kooperativní akční hra jen online pro 2 až 4 hráče. Každý točí štítem kolem společného jádra: bílé střely chytí kdokoli, barevné jen štít té barvy a bombu jen dva štíty naráz. Od 6. vlny se barvy prohodí, takže se musíte domlouvat. Přežijte 10 vln.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Štít pod prstem',
+			'Barevné střely a bomby',
+			'10 vln, sdílené body',
+		],
+		en: {
+			tagline: 'Defend the core together for 10 waves.',
+			description:
+				'A cooperative online-only action game for 2 to 4 players. Everyone spins a shield around a shared core: white shots can be caught by anyone, coloured ones only by the shield of that colour, and bombs need two shields at once. From wave 6 the colours swap, so talk to each other. Survive 10 waves.',
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'Shield under your finger',
+				'Coloured shots and bombs',
+				'10 waves, shared score',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/jadro/index.html',
+		colors: ['#ffd166', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.jadro',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0b0820';
+			ctx.fillRect(0, 0, w, h);
+			const cx = w / 2;
+			const cy = h / 2;
+			const m = Math.min(w, h);
+			const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, m * 0.16);
+			g.addColorStop(0, '#fff2c4');
+			g.addColorStop(0.45, '#ffd166');
+			g.addColorStop(1, 'rgba(255,209,102,0)');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(cx, cy, m * 0.16, 0, TAU);
+			ctx.fill();
+			const R = m * 0.27;
+			ctx.lineCap = 'round';
+			ctx.lineWidth = Math.max(3, m * 0.035);
+			const shields: [string, number][] = [
+				['#55f6ff', t * 0.9],
+				['#ff4fd8', -t * 0.7 + 2.5],
+			];
+			for (const [c, a] of shields) {
+				ctx.strokeStyle = c;
+				ctx.beginPath();
+				ctx.arc(cx, cy, R, a - 0.5, a + 0.5);
+				ctx.stroke();
+			}
+			for (let i = 0; i < 6; i++) {
+				const a = i * 1.7 + 0.3;
+				const r = m * (0.48 - ((t * 0.25 + i / 6) % 1) * 0.2);
+				ctx.fillStyle = i % 3 === 0 ? '#55f6ff' : i % 3 === 1 ? '#ff4fd8' : '#fff';
+				ctx.beginPath();
+				ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, m * 0.018, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
 		id: 'souboj',
 		online: 'live',
 		title: 'TANKOVÝ SOUBOJ',
