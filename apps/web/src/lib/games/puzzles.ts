@@ -4169,4 +4169,88 @@ export const PUZZLE_GAMES: Game[] = [
 			ctx.fillRect(hx - s, hy - s * 0.5, s * 2, s);
 		},
 	},
+	{
+		id: 'saboter',
+		online: 'live',
+		title: 'SABOTÉR',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jeden z vás potají kazí ponorku. Kdo?',
+		description:
+			'Hra na odhalování zrádce jen online pro 4 až 8 hráčů, dělaná na mobil. Posádka ponorky plní ve dvou stanovištích rychlé dotykové úkoly (kabely, ventil, kód, sonar, pojistky, tlakoměr), ale jeden z vás (v 6–8 hráčích dva) je tajný sabotér a stanoviště potají poškozuje. Po každé směně uvidíte, které stanoviště selhalo, a na poradě hlasujete, koho vyhodit. Role zná jen server, takže ji nikdo nevyčte ani z kódu.',
+		genres: ['Jen online', 'Zrádce mezi námi', '4–8 hráčů'],
+		features: ['Tajné role', '6 dotykových úkolů', 'Hlasování na poradě', 'Deník plavby'],
+		en: {
+			tagline: 'One of you is secretly wrecking the submarine. Who?',
+			description:
+				'An online-only hidden-traitor game for 4 to 8 players, made for phones. The submarine crew does quick touch tasks at two stations (wires, a valve, a code, sonar, breakers, a gauge), but one of you (two with 6–8 players) is a secret saboteur who quietly wrecks the station. After every shift you see which station failed, and at the meeting you vote whom to throw out. Only the server knows the roles, so nobody can read them from the code.',
+			genres: ['Online only', 'Hidden traitor', '4–8 players'],
+			features: ['Secret roles', '6 touch tasks', 'Meeting votes', 'Voyage logbook'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/saboter/index.html',
+		colors: ['#3fe0c5', '#ff4f5e', '#1f6f8b'],
+		statsKey: 'gamecenter.stats.saboter',
+		cover(ctx, w, h, t) {
+			const sea = ctx.createLinearGradient(0, 0, 0, h);
+			sea.addColorStop(0, '#0a3442');
+			sea.addColorStop(1, '#020d14');
+			ctx.fillStyle = sea;
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w, h * 1.5);
+			const cx = w / 2 + Math.sin(t * 0.3) * s * 0.03;
+			const cy = h * 0.55 + Math.sin(t * 0.9) * s * 0.012;
+			// sonar rings spreading from the submarine
+			ctx.lineWidth = Math.max(1, s * 0.004);
+			for (let i = 0; i < 3; i++) {
+				const k = (t * 0.35 + i / 3) % 1;
+				ctx.strokeStyle = `rgba(63,224,197,${0.35 * (1 - k)})`;
+				ctx.beginPath();
+				ctx.arc(cx, cy, s * (0.1 + k * 0.45), 0, TAU);
+				ctx.stroke();
+			}
+			// hull and tower
+			const L = s * 0.32;
+			const H = s * 0.085;
+			ctx.fillStyle = '#145668';
+			ctx.strokeStyle = '#3fe0c5';
+			ctx.lineWidth = Math.max(1.5, s * 0.006);
+			ctx.beginPath();
+			ctx.roundRect(cx - L, cy - H, L * 2, H * 2, H);
+			ctx.fill();
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.roundRect(cx - L * 0.18, cy - H * 2, L * 0.32, H * 1.2, [H * 0.3, H * 0.3, 0, 0]);
+			ctx.fill();
+			ctx.stroke();
+			// portholes: the crew, and one that blinks red
+			const blink = Math.sin(t * 3) > 0.2;
+			for (let i = 0; i < 5; i++) {
+				const px = cx - L * 0.6 + i * L * 0.3;
+				const red = i === 3 && blink;
+				ctx.fillStyle = red ? '#ff4f5e' : '#55f6ff';
+				ctx.shadowColor = red ? '#ff4f5e' : '#55f6ff';
+				ctx.shadowBlur = s * 0.03;
+				ctx.beginPath();
+				ctx.arc(px, cy, H * 0.38, 0, TAU);
+				ctx.fill();
+			}
+			ctx.shadowBlur = 0;
+			// bubbles
+			ctx.fillStyle = 'rgba(183,255,233,0.35)';
+			for (let i = 0; i < 7; i++) {
+				const k = (t * 0.25 + i * 0.37) % 1;
+				ctx.beginPath();
+				ctx.arc(
+					cx - L * 1.05 + Math.sin(i * 9 + t) * s * 0.02,
+					cy - k * h * 0.6,
+					s * (0.006 + (i % 3) * 0.004),
+					0,
+					TAU,
+				);
+				ctx.fill();
+			}
+		},
+	},
 ];
