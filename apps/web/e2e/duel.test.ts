@@ -395,6 +395,7 @@ for (const game of [
 	'barvy',
 	'souboj',
 	'jadro',
+	'panika',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
@@ -549,6 +550,16 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 		},
 	],
 	[
+		'panika',
+		'both flip the controls on their own panels',
+		async (p) => {
+			for (const b of await p.locator('.pn-grid button').all()) {
+				await b.dispatchEvent('pointerdown', { pointerId: 1 });
+				await p.waitForTimeout(80);
+			}
+		},
+	],
+	[
 		'jadro',
 		'both turn their shields around the core',
 		async (p, b) => {
@@ -626,8 +637,10 @@ for (const [game, what, play] of ACTION) {
 		async ({ browser }, info) => {
 			test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
 			const { ann, bob } = await liveStart(browser, game);
-			await expect(ann.page.locator('.ka-canvas')).toBeVisible({ timeout: 10_000 });
-			const box = await ann.page.locator('.ka-wrap').boundingBox();
+			await expect(ann.page.locator('.ka-canvas, .pn-grid').first()).toBeVisible({
+				timeout: 10_000,
+			});
+			const box = await ann.page.locator('.ka-wrap, .pn-grid').first().boundingBox();
 			if (!box) throw new Error('no board');
 			// after the round countdown
 			await ann.page.waitForTimeout(2700);

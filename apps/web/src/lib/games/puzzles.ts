@@ -3144,6 +3144,74 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'panika',
+		online: 'live',
+		title: 'PANIKA NA LODI',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Křičte na sebe, ať loď doletí.',
+		description:
+			'Kooperativní hra jen online pro 2 až 4 hráče, nejlíp v jedné místnosti. Každý má na mobilu jiný ovládací panel vesmírné lodi s bláznivými názvy, ale úkoly mu chodí většinou pro panely ostatních. Křičte, přepínejte, otáčejte a při asteroidu držte všichni naráz PANIKU. 8 úrovní, každá rychlejší.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý má jiný panel',
+			'Asteroidy a červí díry',
+			'8 úrovní, sdílené body',
+		],
+		en: {
+			tagline: 'Shout at each other to get the ship home.',
+			description:
+				'A cooperative online-only game for 2 to 4 players, best in one room. Every phone shows a different spaceship control panel with crazy names, but the orders mostly belong to the others. Shout, flip, turn, and when an asteroid hits, everyone holds PANIC at once. 8 levels, each faster.',
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different panel each',
+				'Asteroids and wormholes',
+				'8 levels, shared score',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/panika/index.html',
+		colors: ['#ff4f6d', '#ffd166', '#55f6ff'],
+		statsKey: 'gamecenter.stats.panika',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0b0820';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const alarm = Math.sin(t * 4) > 0;
+			ctx.fillStyle = alarm ? 'rgba(255,79,109,0.18)' : 'rgba(255,79,109,0.06)';
+			ctx.fillRect(0, 0, w, h);
+			const x0 = w / 2 - m * 0.38;
+			const y0 = h / 2 - m * 0.3;
+			ctx.fillStyle = '#140f3a';
+			ctx.fillRect(x0, y0, m * 0.76, m * 0.6);
+			// toggle
+			ctx.fillStyle = Math.sin(t * 1.3) > 0 ? '#7dff9b' : '#2a2160';
+			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.06, m * 0.28, m * 0.12);
+			// dial
+			ctx.fillStyle = '#3b3190';
+			ctx.beginPath();
+			ctx.arc(x0 + m * 0.56, y0 + m * 0.13, m * 0.09, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#ff7a3d';
+			ctx.lineWidth = Math.max(2, m * 0.02);
+			ctx.beginPath();
+			ctx.moveTo(x0 + m * 0.56, y0 + m * 0.13);
+			ctx.lineTo(x0 + m * 0.56 + Math.cos(t) * m * 0.08, y0 + m * 0.13 + Math.sin(t) * m * 0.08);
+			ctx.stroke();
+			// slider
+			for (let i = 0; i < 5; i++) {
+				ctx.fillStyle = i === Math.floor((t * 1.5) % 5) ? '#ffd166' : '#2a2160';
+				ctx.fillRect(x0 + m * (0.05 + i * 0.135), y0 + m * 0.28, m * 0.12, m * 0.1);
+			}
+			// panic button
+			ctx.fillStyle = alarm ? '#ff6b7f' : '#d42a4a';
+			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.44, m * 0.66, m * 0.11);
+		},
+	},
+	{
 		id: 'jadro',
 		online: 'live',
 		title: 'OBRANA JÁDRA',
