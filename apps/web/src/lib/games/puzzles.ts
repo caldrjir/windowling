@@ -3289,6 +3289,102 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'kuchyne',
+		online: 'live',
+		title: 'BLÁZNIVÁ KUCHYNĚ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Vařte spolu, každý na svém mobilu.',
+		description:
+			'Kooperativní hra jen online pro 2 až 4 hráče, dělaná na mobil. Vaříte v jedné kuchyni, ale každý má na displeji jinou její část: bedny se surovinami, prkénka, pánve, hrnec nebo výdejní okénko. Krájejte ťukáním, smažte, vařte a hotové věci si švihnutím prstem posílejte na mobil spoluhráče, než hosté odejdou hladoví. Tři směny s novými jídly, ve třetí si každých 40 s vyměníte místa.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý má jinou část kuchyně',
+			'Jídlo si posíláte švihem',
+			'3 směny, 7 jídel',
+		],
+		en: {
+			tagline: 'Cook together, each on your own phone.',
+			description:
+				"A cooperative online-only game for 2 to 4 players, made for phones. You cook in one kitchen, but every screen shows a different part of it: ingredient crates, boards, pans, the pot or the pass window. Tap to chop, fry, boil and flick finished food to a teammate's phone before the guests leave hungry. Three shifts with new dishes; in the third you swap places every 40 s.",
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different part of the kitchen each',
+				'Flick food to each other',
+				'3 shifts, 7 dishes',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/kuchyne/index.html',
+		colors: ['#ffd166', '#ff9f43', '#7dff9b'],
+		statsKey: 'gamecenter.stats.kuchyne',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#100a24';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const pw = m * 0.34;
+			const ph = m * 0.6;
+			const y0 = h / 2 - ph / 2;
+			const lx = w / 2 - pw * 1.25;
+			const rx = w / 2 + pw * 0.25;
+			const phones: [number, string][] = [
+				[lx, '#55f6ff'],
+				[rx, '#ff4fd8'],
+			];
+			for (const [x, color] of phones) {
+				ctx.fillStyle = '#1d1438';
+				ctx.fillRect(x, y0, pw, ph);
+				ctx.strokeStyle = color;
+				ctx.lineWidth = Math.max(2, m * 0.012);
+				ctx.strokeRect(x, y0, pw, ph);
+			}
+			// a pan on the left phone, a plate on the right one
+			ctx.fillStyle = '#15131f';
+			ctx.beginPath();
+			ctx.arc(lx + pw / 2, y0 + ph * 0.3, pw * 0.3, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#f2f0ff';
+			ctx.beginPath();
+			ctx.ellipse(rx + pw / 2, y0 + ph * 0.7, pw * 0.36, pw * 0.2, 0, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#e09a47';
+			ctx.beginPath();
+			ctx.ellipse(rx + pw / 2, y0 + ph * 0.68, pw * 0.22, pw * 0.1, 0, Math.PI, 0);
+			ctx.fill();
+			// the patty flies from the pan to the plate and back again
+			const k = (t * 0.45) % 1;
+			const sx = lx + pw / 2;
+			const sy = y0 + ph * 0.3;
+			const ex = rx + pw / 2;
+			const ey = y0 + ph * 0.66;
+			const x = sx + (ex - sx) * k;
+			const y = sy + (ey - sy) * k - Math.sin(k * Math.PI) * ph * 0.45;
+			ctx.fillStyle = '#6b3a1e';
+			ctx.beginPath();
+			ctx.ellipse(x, y, pw * 0.2, pw * 0.08, k * 6, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#ffd166';
+			for (let i = 1; i < 6; i++) {
+				const q = k - i * 0.04;
+				if (q < 0) break;
+				ctx.globalAlpha = 0.5 - i * 0.08;
+				ctx.beginPath();
+				ctx.arc(
+					sx + (ex - sx) * q,
+					sy + (ey - sy) * q - Math.sin(q * Math.PI) * ph * 0.45,
+					m * 0.012,
+					0,
+					TAU,
+				);
+				ctx.fill();
+			}
+			ctx.globalAlpha = 1;
+		},
+	},
+	{
 		id: 'jadro',
 		online: 'live',
 		title: 'OBRANA JÁDRA',

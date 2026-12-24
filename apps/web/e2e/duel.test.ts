@@ -399,6 +399,7 @@ for (const game of [
 	'lano',
 	'basty',
 	'minigolf',
+	'kuchyne',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
@@ -556,6 +557,38 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 			await build.click();
 			await build.click();
 			await expect(p.locator('.bs-pop')).toBeHidden();
+		},
+	],
+	[
+		'kuchyne',
+		'each taps a crate and drags the item down to a teammate',
+		async (p) => {
+			// the shift starts after a short intro
+			await p.waitForFunction('Kit._test.inst._state().ph === 1', null, { timeout: 10_000 });
+			const S = (await p.evaluate(
+				'(() => { const S = Kit._test.inst._state(), z = Kit._test.inst._view(); return { z, g: Array.from(S.ct.slice(z * 12, z * 12 + 12)).map((c) => String.fromCharCode(c)).join(""), n: S.n }; })()',
+			)) as { z: number; g: string; n: number };
+			const crate = [...S.g].findIndex((ch) => ch >= '0' && ch <= '7');
+			const c = p.locator('.ka-canvas');
+			const at = (await p.evaluate(`Kit._test.inst._cellAt(${crate})`)) as { x: number; y: number };
+			await c.dispatchEvent('pointerdown', { pointerId: 1, clientX: at.x, clientY: at.y });
+			await c.dispatchEvent('pointerup', { pointerId: 1, clientX: at.x, clientY: at.y });
+			await p.waitForTimeout(300);
+			const other = (S.z + 1) % S.n;
+			const to = (await p.evaluate(`Kit._test.inst._portalAt(${other})`)) as {
+				x: number;
+				y: number;
+			};
+			await c.dispatchEvent('pointerdown', { pointerId: 2, clientX: at.x, clientY: at.y });
+			for (let i = 1; i <= 4; i++) {
+				await c.dispatchEvent('pointermove', {
+					pointerId: 2,
+					clientX: at.x + ((to.x - at.x) * i) / 4,
+					clientY: at.y + ((to.y - at.y) * i) / 4,
+				});
+				await p.waitForTimeout(60);
+			}
+			await c.dispatchEvent('pointerup', { pointerId: 2, clientX: to.x, clientY: to.y });
 		},
 	],
 	[
