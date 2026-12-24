@@ -3143,4 +3143,70 @@ export const PUZZLE_GAMES: Game[] = [
 			}
 		},
 	},
+	{
+		id: 'sumo',
+		online: 'live',
+		title: 'SUMO ARÉNA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Vystrč soupeře z plošiny.',
+		description:
+			'Akční hra jen online pro 2 až 6 hráčů. Jsi kulička na kruhové plošině: potáhni prstem jako prak, pusť a vystřel se do soupeřů. Kdo spadne, končí, plošina se zmenšuje a poslední na ní bere kolo. Zápas do 3 kol, jeden prst a hodně smíchu.',
+		genres: ['Jen online', 'Akce', '2–6 hráčů'],
+		features: ['2–6 hráčů naráz', 'Prak jedním prstem', 'Zmenšující se plošina', 'Zápas do 3 kol'],
+		en: {
+			tagline: 'Knock the others off the platform.',
+			description:
+				'An online-only action game for 2 to 6 players. You are a ball on a round platform: pull back like a slingshot, let go and launch into the others. Fall off and you are out; the platform shrinks and the last one on it takes the round. First to 3 rounds, one finger and lots of laughs.',
+			genres: ['Online only', 'Action', '2–6 players'],
+			features: [
+				'2–6 players at once',
+				'One-finger slingshot',
+				'Shrinking platform',
+				'First to 3 rounds',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/sumo/index.html',
+		colors: ['#ff4f6d', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.sumo',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#05040f';
+			ctx.fillRect(0, 0, w, h);
+			const cx = w / 2;
+			const cy = h * 0.46;
+			const r = Math.min(w, h) * (0.36 - 0.03 * ((t * 0.2) % 1));
+			const g = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.1, cx, cy, r);
+			g.addColorStop(0, '#2b2160');
+			g.addColorStop(1, '#0e0b26');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(cx, cy, r, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#ff4f6d';
+			ctx.lineWidth = Math.max(2, r * 0.03);
+			ctx.stroke();
+			// two balls collide and bounce apart in a loop
+			const k = (t * 0.7) % 1;
+			const d = k < 0.5 ? (0.5 - k) * 2 : (k - 0.5) * 2.6;
+			const br = r * 0.16;
+			const balls: [string, number][] = [
+				['#55f6ff', -1],
+				['#ff4fd8', 1],
+			];
+			for (const [color, side] of balls) {
+				const x = cx + side * (br + d * r * 0.55);
+				const y = cy + side * d * r * 0.12;
+				const bg = ctx.createRadialGradient(x - br * 0.3, y - br * 0.35, br * 0.1, x, y, br);
+				bg.addColorStop(0, '#fff');
+				bg.addColorStop(0.35, color);
+				bg.addColorStop(1, '#0b0820');
+				ctx.fillStyle = bg;
+				ctx.beginPath();
+				ctx.arc(x, y, br, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
 ];

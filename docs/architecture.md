@@ -298,6 +298,14 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     Clients (`static/games/puzzle-kit/live.js`) run the game as a pure function of the log
     (`init` + `apply(state, act)`), time-based rules use `act.at`, so everybody sees the same state;
     each player reports their own score, and co-op games (`online.coop`) report the team score.
+  - **live, fast** (action games: Světelné stopy, Sumo aréna): the same room created with `fast: true`
+    (4000 acts per player, 16000 per round) and `max` players. An act is an input,
+    `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
+    (`static/games/puzzle-kit/action.js`): an input applies at its proposed tick clamped to
+    `[tick(at), tick(at) + 8]`, remote inputs are predicted (held) and late ones trigger a rollback
+    to a stored snapshot and a re-simulation. `KitAction.replay` re-runs a log without the network
+    (Node tests and the e2e consistency check). Touch controls live in `puzzle-kit/touch.js`.
+    The room keeps the act counters in memory (rebuilt from SQL after a wake), so an act costs one insert.
 - `DuelLobby` (one instance): open rooms waiting for players, per game.
 - `api.ts`: `GET /api/duel/rooms?game=<id>`, `POST /api/duel/rooms`,
   `GET /api/duel/rooms/:code`, `GET /api/duel/rooms/:code/ws` (same-origin only).

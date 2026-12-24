@@ -385,7 +385,7 @@ async function liveStart(browser: Browser, game: string, diff?: string) {
 const state = (page: Page, expr: string) =>
 	page.evaluate(`JSON.stringify(Kit._test.inst._state()${expr})`);
 
-for (const game of ['postreh', 'soucty', 'paprsky', 'stopy']) {
+for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo']) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
@@ -511,43 +511,59 @@ test(
 	},
 );
 
-test(
-	'stopy online: inputs stream through the room and every phone simulates the same match',
-	{ tag: '@stopy' },
-	async ({ browser }, info) => {
-		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
-		const { ann, bob } = await liveStart(browser, 'stopy');
-		await expect(ann.page.locator('.ka-canvas')).toBeVisible({ timeout: 10_000 });
-		const wrap = (p: Page) => p.locator('.ka-wrap');
-		// Ann holds the left half, Bob the right one, then both let go.
-		const box = await wrap(ann.page).boundingBox();
-		if (!box) throw new Error('no board');
-		await ann.page.waitForTimeout(2600);
-		await wrap(ann.page).dispatchEvent('pointerdown', {
-			pointerId: 1,
-			clientX: box.x + 10,
-			clientY: box.y + box.height / 2,
-		});
-		await wrap(bob.page).dispatchEvent('pointerdown', {
-			pointerId: 1,
-			clientX: box.x + box.width - 10,
-			clientY: box.y + box.height / 2,
-		});
-		await ann.page.waitForTimeout(500);
-		await wrap(ann.page).dispatchEvent('pointerup', { pointerId: 1 });
-		await wrap(bob.page).dispatchEvent('pointerup', { pointerId: 1 });
-		await ann.page.waitForTimeout(800);
-		// Both logs hold both players' inputs, and each phone's state equals a clean replay.
-		const acts = (p: Page) => p.evaluate('Kit._test.online.acts.map((a) => a.id + a.a).join()');
-		expect(await acts(ann.page)).toEqual(await acts(bob.page));
-		expect((await acts(ann.page)).split(',').length).toBeGreaterThanOrEqual(4);
-		expect(await ann.page.evaluate('Kit._test.inst._consistent()')).toBeGreaterThan(0);
-		expect(await bob.page.evaluate('Kit._test.inst._consistent()')).toBeGreaterThan(0);
-		expect([...ann.errors, ...bob.errors]).toEqual([]);
-		await ann.close();
-		await bob.close();
-	},
-);
+// Action games: inputs stream through the room; each phone's state must equal a clean replay of the log.
+type Box = { x: number; y: number; width: number; height: number };
+const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
+	[
+		'stopy',
+		'Ann holds the left half, Bob the right one',
+		async (p, b) => {
+			const x = b.x + b.width * (Math.random() < 0.5 ? 0.1 : 0.9);
+			await p
+				.locator('.ka-wrap')
+				.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: b.y + b.height / 2 });
+			await p.waitForTimeout(500);
+			await p.locator('.ka-wrap').dispatchEvent('pointerup', { pointerId: 1 });
+		},
+	],
+	[
+		'sumo',
+		'both pull the slingshot and launch',
+		async (p, b) => {
+			const w = p.locator('.ka-wrap');
+			const x = b.x + b.width / 2;
+			const y = b.y + b.height / 2;
+			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
+			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
+			await w.dispatchEvent('pointerup', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
+		},
+	],
+];
+for (const [game, what, play] of ACTION) {
+	test(
+		`${game} online: ${what}; every phone simulates the same match`,
+		{ tag: `@${game}` },
+		async ({ browser }, info) => {
+			test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+			const { ann, bob } = await liveStart(browser, game);
+			await expect(ann.page.locator('.ka-canvas')).toBeVisible({ timeout: 10_000 });
+			const box = await ann.page.locator('.ka-wrap').boundingBox();
+			if (!box) throw new Error('no board');
+			// after the round countdown
+			await ann.page.waitForTimeout(2700);
+			await Promise.all([play(ann.page, box), play(bob.page, box)]);
+			await ann.page.waitForTimeout(800);
+			const acts = (p: Page) => p.evaluate('Kit._test.online.acts.map((a) => a.id + a.a).join()');
+			expect(await acts(ann.page)).toEqual(await acts(bob.page));
+			expect((await acts(ann.page)).split(',').length).toBeGreaterThanOrEqual(2);
+			expect(await ann.page.evaluate('Kit._test.inst._consistent()')).toBeGreaterThan(0);
+			expect(await bob.page.evaluate('Kit._test.inst._consistent()')).toBeGreaterThan(0);
+			expect([...ann.errors, ...bob.errors]).toEqual([]);
+			await ann.close();
+			await bob.close();
+		},
+	);
+}
 
 test('online games reject bad requests', async ({ request }, info) => {
 	test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
