@@ -320,6 +320,17 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     to a stored snapshot and a re-simulation. `KitAction.replay` re-runs a log without the network
     (Node tests and the e2e consistency check). Touch controls live in `puzzle-kit/touch.js`.
     The room keeps the act counters in memory (rebuilt from SQL after a wake), so an act costs one insert.
+  - **live, secret** (Sabotér): a live room created with `secret` (the hidden team's size by player
+    count, from `online.secret`). Nothing hidden may come from the public seed or the act log, so the
+    room keeps it (storage key `secret`, never in `round`): at the start it deals a random card to every
+    player (`crypto.getRandomValues`) and sends each only their own `role` (the team also learns its
+    mates; resent on `welcome`). Sealed boxes (`seal { box, v }`): one value per player, the log shows
+    `~s.<box>` from the sealer; only the team may seal a value starting with `x`. The room opens a box
+    once more than half of the players still in the game (online, not voted out) ask (`open`), with the
+    values sorted (`~o.<box>.<a,b>`), so nobody learns who sealed what. Vote boxes (`v…`) open with
+    `<voter>:<target>`, and a target with more than half of those players' votes is out: `~r.<id>.<1|0>`
+    (team or not) comes right before the `~o`. The log is sealed only when most players have reported
+    the end, and then the room sends every card (`deal`).
 - `DuelLobby` (one instance): open rooms waiting for players, per game.
 - `api.ts`: `GET /api/duel/rooms?game=<id>`, `POST /api/duel/rooms`,
   `GET /api/duel/rooms/:code`, `GET /api/duel/rooms/:code/ws` (same-origin only).

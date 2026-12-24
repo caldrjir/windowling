@@ -726,7 +726,7 @@ const Kit = (() => {
   // Server: /api/duel/rooms (Durable Object na místnost). Hra dostane v opts.net spojení
   // pro tahy; závodní hlavolam nabídne inst.progress() 0..1. Kód místnosti je v adrese (?duel=).
   const API = '/api/duel/rooms';
-  const ON = { ws: null, code: null, meta: null, me: null, seat: null, players: [], round: null, chat: [], offset: 0, retry: 0, applied: 0, prog: -1, progAt: 0, counted: -1, unread: 0, chatOpen: false, offline: {}, drawFrom: null, rematch: [], countT: 0, acts: [], liveN: 0, firstDone: 0, nextT: 0 };
+  const ON = { ws: null, code: null, meta: null, me: null, seat: null, players: [], round: null, chat: [], offset: 0, retry: 0, applied: 0, prog: -1, progAt: 0, counted: -1, unread: 0, chatOpen: false, offline: {}, drawFrom: null, rematch: [], countT: 0, acts: [], liveN: 0, firstDone: 0, nextT: 0, role: null, deal: null };
   const isOnline = () => !!(cur && cur.kind === 'online');
   const pid = () => { let p = ''; try { p = localStorage.getItem('gamecenter.pid') || ''; } catch (e) { /* bez úložiště */ } if (!/^[a-zA-Z0-9]{12,40}$/.test(p)) { p = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join(''); try { localStorage.setItem('gamecenter.pid', p); } catch (e) { /* bez úložiště */ } } return p; };
   const nick = () => { if (!META.nick) { META.nick = `${L('Hvězdář', 'Stargazer')} ${100 + Math.floor(Math.random() * 900)}`; saveMeta(); } return META.nick; };
@@ -818,7 +818,7 @@ const Kit = (() => {
       SOUND.ui(); saveNick(); $('#kCreate').disabled = true;
       const diff = turn ? 'online' : (document.querySelector('.k-chip.on') || {}).dataset?.diff || diffs[0].id;
       try {
-        const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: DEF.id, kind: DEF.online.kind, diff, nick: nick(), open: $('#kOpen').checked, max: DEF.online.max, fast: !!DEF.online.fast }) });
+        const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: DEF.id, kind: DEF.online.kind, diff, nick: nick(), open: $('#kOpen').checked, max: DEF.online.max, fast: !!DEF.online.fast, secret: DEF.online.secret }) });
         const body = await res.json(); if (!res.ok || !body.code) throw new Error(body.error || res.status);
         connect(body.code);
       } catch (e) { toast(L('Hru se nepodařilo založit', 'Could not create the game')); if ($('#kCreate')) $('#kCreate').disabled = false; }
@@ -844,7 +844,7 @@ const Kit = (() => {
   function connect(code) {
     if (ON.ws && ON.code === code) return roomView();
     disconnect();
-    Object.assign(ON, { code, meta: null, me: null, seat: null, players: [], round: null, chat: [], retry: 0, applied: 0, counted: -1, unread: 0, rematch: [], drawFrom: null, acts: [], liveN: 0, firstDone: 0 });
+    Object.assign(ON, { code, meta: null, me: null, seat: null, players: [], round: null, chat: [], retry: 0, applied: 0, counted: -1, unread: 0, rematch: [], drawFrom: null, acts: [], liveN: 0, firstDone: 0, role: null, deal: null });
     try { history.replaceState(null, '', `?duel=${code}`); } catch (e) { /* bez historie */ }
     roomView();
     open_();
@@ -917,12 +917,15 @@ const Kit = (() => {
         if (ON.meta.kind !== 'turn') raceOver(); else if (isOnline() && view === 'play') turnOver(); else if (view === 'room') roomView();
         break;
       case 'round': {
-        ON.offset = m.now - Date.now(); ON.round = m.round; ON.rematch = []; ON.drawFrom = null; ON.acts = []; ON.liveN = 0; ON.firstDone = 0;
+        ON.offset = m.now - Date.now(); ON.round = m.round; ON.rematch = []; ON.drawFrom = null; ON.acts = []; ON.liveN = 0; ON.firstDone = 0; ON.role = null; ON.deal = null;
         closeModal(); route(true);
         break;
       }
       case 'prog': if (ON.round && ON.round.results[m.id]) { ON.round.results[m.id].p = m.p; raceBar(); if ($('#kStand')) $('#kStand').innerHTML = standingsHtml(); } break;
       case 'done': if (ON.round) { ON.round.results[m.id] = m.r; if (!ON.firstDone) ON.firstDone = Date.now(); raceBar(); standingsUi(); } break;
+      // Tajné živé hry: vlastní role (jen moje) a na konci karty všech.
+      case 'role': ON.role = { card: m.card, team: m.team, mates: m.mates || [] }; { const net = inst && inst.net; if (isOnline() && net && net.live && net.onRole) try { net.onRole(ON.role); } catch (e) { console.error(e); } } break;
+      case 'deal': ON.deal = { cards: m.cards, team: m.team }; { const net = inst && inst.net; if (isOnline() && net && net.live && net.onDeal) try { net.onDeal(ON.deal); } catch (e) { console.error(e); } } break;
       case 'act': {
         if (!ON.round || !isLive()) return;
         if (m.n < ON.acts.length) return;
@@ -1050,6 +1053,12 @@ const Kit = (() => {
       now: () => serverNow() - r.startAt,
       send(a) { return send({ t: 'act', a: String(a) }); },
       onAct: null,
+      // tajné hry (online.secret): role, zapečetěné hodnoty a jejich otevření
+      get role() { return ON.role || null; },
+      get deal() { return ON.deal || null; },
+      seal(box, v) { return send({ t: 'seal', box: String(box), v: String(v) }); },
+      open(box) { return send({ t: 'open', box: String(box) }); },
+      onRole: null, onDeal: null,
     };
   }
 

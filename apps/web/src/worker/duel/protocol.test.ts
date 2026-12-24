@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	cleanNick,
+	deal,
+	openBox,
+	sealValue,
 	CODE_RE,
 	makeCode,
 	parseClientMessage,
@@ -31,6 +34,48 @@ describe('duel protocol', () => {
 		expect(parseCreate({ game: 'sachy', kind: 'turn', diff: 'online', max: 2 })?.max).toBe(
 			undefined,
 		);
+	});
+
+	it('keeps secret rooms secret', () => {
+		expect(msg({ t: 'seal', box: 's3k1', v: 'x' })).toEqual({ t: 'seal', box: 's3k1', v: 'x' });
+		expect(msg({ t: 'seal', box: 's3.k1', v: 'x' })).toBeNull();
+		expect(msg({ t: 'seal', box: 's3', v: 'o,x' })).toBeNull();
+		expect(msg({ t: 'open', box: 'v2' })).toEqual({ t: 'open', box: 'v2' });
+		const sizes = [0, 0, 0, 1, 1, 1, 1, 2, 2];
+		expect(
+			parseCreate({ game: 'saboter', kind: 'live', diff: 'normal', secret: sizes })?.secret,
+		).toEqual(sizes);
+		// a team of half the table or more is refused
+		expect(
+			parseCreate({
+				game: 'saboter',
+				kind: 'live',
+				diff: 'normal',
+				secret: [0, 1, 1, 1, 1, 1, 1, 1, 1],
+			})?.secret,
+		).toBeUndefined();
+		expect(sealValue('x', true)).toBe('x');
+		expect(sealValue('x', false)).toBe('o');
+		expect(sealValue('o', true)).toBe('o');
+		const cards = deal(['a', 'b', 'c', 'd'], Math.random);
+		expect(Object.values(cards).sort()).toEqual([0, 1, 2, 3]);
+	});
+
+	it('opens boxes without telling who sealed what', () => {
+		expect(openBox('s1k0', { zz: 'o', aa: 'x', mm: 'o' }, 5, () => true)).toEqual({
+			list: 'o,o,x',
+			out: null,
+		});
+		const votes = { a: 'c', b: 'c', c: 'skip', d: 'c' };
+		expect(openBox('v1', votes, 4, (id) => id !== 'skip')).toEqual({
+			list: 'a:c,b:c,c:skip,d:c',
+			out: 'c',
+		});
+		// a majority of the players still in the game, not of the votes cast
+		expect(openBox('v1', { a: 'c', b: 'c' }, 4, () => true).out).toBeNull();
+		expect(
+			openBox('v1', { a: 'skip', b: 'skip', c: 'skip' }, 3, (id) => id !== 'skip').out,
+		).toBeNull();
 	});
 
 	it('makes readable room codes', () => {

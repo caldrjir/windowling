@@ -399,6 +399,7 @@ for (const game of [
 	'lano',
 	'basty',
 	'minigolf',
+	'saboter',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
@@ -702,6 +703,87 @@ for (const [game, what, play] of ACTION) {
 		},
 	);
 }
+
+test(
+	'saboter online: secret roles, a sabotaged station, the saboteur voted out',
+	{ tag: '@saboter' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		test.setTimeout(150_000);
+		const names = ['Ann', 'Bob', 'Cid', 'Dan'];
+		const ps = await Promise.all(names.map((n) => player(browser, n)));
+		const [ann] = ps;
+		if (!ann) throw new Error('no players');
+		const code = await create(ann.page, 'saboter');
+		for (const p of ps.slice(1)) await p.page.goto(`/games/saboter/index.html?duel=${code}`);
+		await expect(ann.page.locator('.k-plist li')).toHaveCount(4);
+		await ann.page.locator('#kStart').click();
+		const role = (p: Page) =>
+			p.evaluate('Kit._test.inst && Kit._test.inst.net && Kit._test.inst.net.role') as Promise<{
+				card: number;
+				team: number;
+				mates: string[];
+			} | null>;
+		for (const p of ps) await expect.poll(() => role(p.page), { timeout: 15_000 }).not.toBeNull();
+		const roles = await Promise.all(ps.map((p) => role(p.page)));
+		// one saboteur among four; nobody else learns who, and nothing public tells
+		expect(roles.filter((r) => r && r.card < r.team)).toHaveLength(1);
+		expect(roles.every((r) => r && r.team === 1 && r.mates.length === 0)).toBe(true);
+		const sabIndex = roles.findIndex((r) => r && r.card < r.team);
+		const sab = ps[sabIndex];
+		if (!sab) throw new Error('no saboteur');
+		const sabId = (await sab.page.evaluate('Kit._test.online.me')) as string;
+		const pub = (await ann.page.evaluate(
+			'JSON.stringify([Kit._test.online.round, Kit._test.online.acts, Kit._test.online.meta])',
+		)) as string;
+		expect(pub).not.toMatch(/card|cards|mates/);
+
+		// The shift: everybody does two tasks, the saboteur arms the sabotage.
+		const phase = (p: Page) => p.evaluate('Kit._test.inst._phase()') as Promise<string>;
+		for (const p of ps) await expect.poll(() => phase(p.page), { timeout: 20_000 }).toBe('tasks');
+		await expect(sab.page.locator('#sbSab')).toBeVisible();
+		for (const p of ps) if (p !== sab) await expect(p.page.locator('#sbSab')).toBeHidden();
+		await sab.page.locator('#sbSabBtn').click();
+		await expect(sab.page.locator('#sbSabBtn.on')).toBeVisible();
+		// a real touch task: flip every breaker / or whatever comes, then the rest by the test hook
+		for (const p of ps) {
+			for (let k = 0; k < 2; k++) {
+				expect(await p.page.evaluate('Kit._test.inst._finishTask()')).toBe(true);
+				await p.page.waitForTimeout(80);
+			}
+		}
+		// The report: exactly the saboteur's station failed, the hull took one hit.
+		for (const p of ps) await expect.poll(() => phase(p.page), { timeout: 40_000 }).toBe('report');
+		const st = (p: Page) =>
+			p.evaluate(
+				'JSON.stringify((({ hull, st }) => ({ hull, s: st.stations.map((s) => [s.ids, s.sab, s.bad]) }))(Kit._test.inst._state()))',
+			) as Promise<string>;
+		const s0 = await st(ann.page);
+		for (const p of ps.slice(1)) expect(await st(p.page)).toEqual(s0);
+		const rep = JSON.parse(s0) as { hull: number; s: [string[], number, boolean][] };
+		expect(rep.hull).toBe(2);
+		expect(rep.s.filter(([, x]) => x === 1).map(([ids]) => ids.includes(sabId))).toEqual([true]);
+		await expect(ann.page.locator('.sb-report .sb-st.bad')).toHaveCount(1);
+
+		// The meeting: all vote the saboteur out; the room reveals the role and the crew wins.
+		for (const p of ps) await expect.poll(() => phase(p.page), { timeout: 20_000 }).toBe('meet');
+		for (const p of ps) {
+			await p.page.evaluate(`Kit._test.inst._vote(${JSON.stringify(sabId)})`);
+			await p.page.waitForTimeout(60);
+		}
+		for (const p of ps)
+			await expect(result(p.page)).toHaveText(p === sab ? 'Konec hry' : 'Vítězství!', {
+				timeout: 30_000,
+			});
+		// once most players report the end, every card is shown
+		await expect(ann.page.locator('#kModal .sb-modal-reveal')).toContainText(
+			names[sabIndex] ?? '?',
+			{ timeout: 15_000 },
+		);
+		expect(ps.flatMap((p) => p.errors)).toEqual([]);
+		for (const p of ps) await p.close();
+	},
+);
 
 test('online games reject bad requests', async ({ request }, info) => {
 	test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
