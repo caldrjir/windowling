@@ -317,7 +317,7 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     point, so a resent duplicate is dropped and a lost one leaves a straight line); it creates its room
     with `fast: true` for the higher act limits. Guesses are acts too, with diacritics escaped to fit the
     act alphabet.
-  - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej, Barevná bitva, Tankový souboj, Obrana jádra, Panika na lodi, Dva na laně, Bašty): the same room created with `fast: true`
+  - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej, Barevná bitva, Tankový souboj, Obrana jádra, Panika na lodi, Dva na laně, Bašty, Minigolf): the same room created with `fast: true`
     (4000 acts per player, 16000 per round) and `max` players. An act is an input,
     `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
     (`static/games/puzzle-kit/action.js`): an input applies at its proposed tick clamped to
