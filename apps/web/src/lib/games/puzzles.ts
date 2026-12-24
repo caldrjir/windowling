@@ -3779,4 +3779,117 @@ export const PUZZLE_GAMES: Game[] = [
 			ctx.stroke();
 		},
 	},
+	{
+		id: 'minigolf',
+		online: 'live',
+		title: 'MINIGOLF',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Stejná jamka pro všechny naráz.',
+		description:
+			'Minigolf jen online pro 2 až 6 hráčů, dělaný na mobil. Všichni hrají stejnou jamku najednou: potáhni prstem, pusť a míček letí. Míčky do sebe narážejí, takže soupeře můžeš odstrčit od jamky nebo rovnou do vody. Devět jamek s větrníky, kopcem, pískem, nárazníky, teleportem a pohyblivou závorou, nebo rychlovka na čtyři jamky.',
+		genres: ['Jen online', 'Sport', '2–6 hráčů'],
+		features: [
+			'Všichni hrají naráz',
+			'Míčky se srážejí',
+			'9 jamek s překážkami',
+			'Náhled dráhy při míření',
+		],
+		en: {
+			tagline: 'One hole, everybody at once.',
+			description:
+				'Online-only minigolf for 2 to 6 players, made for phones. Everyone plays the same hole at the same time: pull back, let go and the ball rolls. Balls collide, so you can knock the others away from the hole or straight into the water. Nine holes with windmills, a hill, sand, bumpers, a teleport and a moving gate, or a quick four-hole round.',
+			genres: ['Online only', 'Sports', '2–6 players'],
+			features: [
+				'Everybody plays at once',
+				'Balls collide',
+				'9 holes with obstacles',
+				'Aim with a path preview',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/minigolf/index.html',
+		colors: ['#2fae5f', '#ff4f6d', '#55f6ff'],
+		statsKey: 'gamecenter.stats.minigolf',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#071a12';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const x0 = w / 2 - m * 0.42;
+			const y0 = h / 2 - m * 0.36;
+			const gw = m * 0.84;
+			const gh = m * 0.72;
+			// the green with a wooden border and mowing stripes
+			ctx.fillStyle = '#25984f';
+			ctx.fillRect(x0, y0, gw, gh);
+			ctx.fillStyle = 'rgba(255,255,255,0.05)';
+			for (let i = 0; i < 6; i += 2) ctx.fillRect(x0, y0 + (gh / 6) * i, gw, gh / 6);
+			ctx.strokeStyle = '#c98a4b';
+			ctx.lineWidth = Math.max(3, m * 0.03);
+			ctx.strokeRect(x0, y0, gw, gh);
+			// pond
+			ctx.fillStyle = '#2a8cf0';
+			ctx.fillRect(x0 + gw * 0.3, y0 + gh * 0.42, gw * 0.4, gh * 0.18);
+			// cup and flag
+			const cx = x0 + gw * 0.5;
+			const cy = y0 + gh * 0.2;
+			ctx.fillStyle = '#06110b';
+			ctx.beginPath();
+			ctx.arc(cx, cy, m * 0.03, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#e8ecff';
+			ctx.lineWidth = Math.max(1.5, m * 0.008);
+			ctx.beginPath();
+			ctx.moveTo(cx, cy);
+			ctx.lineTo(cx, cy - m * 0.14);
+			ctx.stroke();
+			ctx.fillStyle = '#ff4f6d';
+			ctx.beginPath();
+			ctx.moveTo(cx, cy - m * 0.14);
+			ctx.lineTo(cx + m * 0.08, cy - m * 0.115 + Math.sin(t * 3) * m * 0.008);
+			ctx.lineTo(cx, cy - m * 0.09);
+			ctx.fill();
+			// windmill blades turning
+			const wx = x0 + gw * 0.18;
+			const wy = y0 + gh * 0.3;
+			ctx.lineWidth = Math.max(2, m * 0.018);
+			for (let i = 0; i < 4; i++) {
+				const a = t * 1.5 + (i * TAU) / 4;
+				ctx.strokeStyle = i % 2 ? '#f4f6ff' : '#ff5f7e';
+				ctx.beginPath();
+				ctx.moveTo(wx, wy);
+				ctx.lineTo(wx + Math.cos(a) * m * 0.08, wy + Math.sin(a) * m * 0.08);
+				ctx.stroke();
+			}
+			// two balls: one rolls around the pond towards the cup and bumps the other
+			const k = (t * 0.25) % 1;
+			const path: [number, number][] = [
+				[0.25, 0.85],
+				[0.15, 0.55],
+				[0.35, 0.3],
+				[0.5, 0.2],
+			];
+			const seg = Math.min(path.length - 2, Math.floor(k * (path.length - 1)));
+			const f = k * (path.length - 1) - seg;
+			const a = path[seg] ?? [0, 0];
+			const b = path[seg + 1] ?? a;
+			const bx = x0 + gw * (a[0] + (b[0] - a[0]) * f);
+			const by = y0 + gh * (a[1] + (b[1] - a[1]) * f);
+			const balls: [number, number, string][] = [
+				[bx, by, '#55f6ff'],
+				[x0 + gw * 0.75, y0 + gh * 0.8, '#ff4fd8'],
+			];
+			for (const [x, y, c] of balls) {
+				ctx.fillStyle = 'rgba(0,0,0,0.35)';
+				ctx.beginPath();
+				ctx.arc(x + m * 0.006, y + m * 0.012, m * 0.026, 0, TAU);
+				ctx.fill();
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, m * 0.026, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
 ];
