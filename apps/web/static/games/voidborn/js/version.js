@@ -30,4 +30,5 @@
 //        i na šířku, Vzlétnout a tlačítka oken vždy na displeji, kruh dobíjení úskoku, úskok vlevo,
 //        nápověda dotykového ovládání, manifest a ikony; oprava: klepnutí na úvodní obrazovku už
 //        nestiskne tlačítko menu pod prstem (na iPadu odcházelo do Game Center)
-const GAME_VERSION = '1.6.0';
+// 1.7.0  celá obrazovka v nastavení (sdílený fullscreen.js; na iPhonu návod Přidat na plochu)
+const GAME_VERSION = '1.7.0';

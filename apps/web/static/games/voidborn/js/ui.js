@@ -507,6 +507,7 @@ const UI = (() => {
           <div class="row"><label>${L('Jazyk', 'Language')}<small>Čeština / English</small></label>${langSwitch()}</div>
           <div class="row"><label>${L('Efekty', 'Effects')}<small>${L('Hlasitost zvukových efektů', 'Sound effects volume')}</small></label><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-vol="sfx"></div>
           <div class="row"><label>${L('Hudba', 'Music')}<small>${L('Generativní synthwave', 'Generative synthwave')}</small></label><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-vol="music"></div>
+          ${window.GCFull && window.GCFull.mode ? `<div class="row"><label>${L('Celá obrazovka', 'Full screen')}<small>${L('Bez lišt prohlížeče', 'Without the browser bars')}</small></label><button class="btn" data-gcfull>${window.GCFull.icon()} ${L('Přepnout', 'Toggle')}</button></div>` : ''}
           ${window.GCMusic ? `<div class="row"><label>${L('Vlastní playlist', 'Your playlist')}<small>${L('YouTube, SoundCloud, Spotify, nebo bez hudby', 'YouTube, SoundCloud, Spotify, or no music')}</small></label><button class="btn" data-gcmusic>${L('Nastavit hudbu', 'Music settings')}</button></div>` : ''}`)}
             ${grp('gear', L('Ovládání', 'Controls'), Platform.touch ? `
           <div class="keys touch-keys">

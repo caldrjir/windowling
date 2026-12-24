@@ -61,7 +61,7 @@ already detects `window.Capacitor`. A Trusted Web Activity (Android only) would 
 site instead, which needs `/.well-known/assetlinks.json` and a way past the site password; Apple
 rejects thin web wrappers (guideline 4.2), so iOS needs the bundled build anyway.
 
-**Shared files.** The game loads `../sync.js`, `../music.js` and `../presence.js`; the app build
+**Shared files.** The game loads `../sync.js`, `../music.js`, `../fullscreen.js` and `../presence.js`; the app build
 has to copy them next to the game. Fonts come from Google Fonts: bundle them for offline use and
 update the CSP accordingly on the web.
 

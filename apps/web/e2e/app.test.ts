@@ -213,6 +213,48 @@ test(
 	},
 );
 
+test('full screen from a game, kept for the next game in the tab', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('/games/sudoku/index.html');
+	const button = page.locator('#kFull');
+	await expect(button).toBeVisible();
+	await button.click();
+	await expect.poll(() => page.evaluate('GCFull.active()')).toBe(true);
+	await expect(button).toHaveAttribute('aria-pressed', 'true');
+
+	// The next game starts in a window and returns to full screen with the first tap.
+	await page.goto('/games/miny/index.html');
+	expect(await page.evaluate('GCFull.active()')).toBe(false);
+	await page.locator('.k-title').click();
+	await expect.poll(() => page.evaluate('GCFull.active()')).toBe(true);
+	await page.locator('#kFull').click();
+	await expect.poll(() => page.evaluate('GCFull.active()')).toBe(false);
+	expect(await page.evaluate("sessionStorage.getItem('gamecenter.fullscreen')")).toBeNull();
+	expect(errors).toEqual([]);
+});
+
+test('full screen on iPhone explains Add to Home Screen', async ({ page }) => {
+	await page.addInitScript(() => {
+		const el = Element.prototype as unknown as Record<string, unknown>;
+		delete el.requestFullscreen;
+		delete el.webkitRequestFullscreen;
+		Object.defineProperty(navigator, 'userAgent', {
+			get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
+		});
+	});
+	await page.goto('/games/sudoku/index.html');
+	expect(await page.evaluate('GCFull.mode')).toBe('home');
+	await page.locator('#kFull').click();
+	const hint = page.getByTestId('fullscreen-hint');
+	await expect(hint).toContainText('Přidat na plochu');
+	expect(
+		await page.evaluate(() => document.querySelector('link[rel=manifest]')?.getAttribute('href')),
+	).toBe('/manifest.webmanifest');
+	await hint.getByRole('button').click();
+	await expect(hint).toHaveCount(0);
+});
+
 test('background music: a default playlist per game, your own playlist, or none', async ({
 	page,
 }) => {
