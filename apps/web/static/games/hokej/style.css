@@ -1,0 +1,4 @@
+/* VZDUŠNÝ HOKEJ */
+.hk-art { width: 110px; filter: drop-shadow(0 0 12px #55f6ff55); }
+.hk-table { border-radius: 18px; box-shadow: 0 0 0 2px #55f6ff22, 0 18px 50px #0008; }
+.hk-tip { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }

@@ -1,0 +1,8 @@
+/* BAREVNÁ BITVA */
+.bb-art { width: 140px; filter: drop-shadow(0 0 12px #ff4fd855); }
+.bb-field { border-radius: 16px; box-shadow: 0 0 0 2px #ffffff14, 0 18px 50px #0008; }
+.bb-tip { margin: 6px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+.bb-time { height: 6px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
+.bb-time i { display: block; height: 100%; width: 100%; border-radius: 3px; background: linear-gradient(90deg, #55f6ff, #ff4fd8); transition: width 1s linear; }
+.bb-time i.hot { background: linear-gradient(90deg, #ff7a3d, #ff4f6d); }
+.bb-count { font-size: 64px; opacity: 0.85; }
