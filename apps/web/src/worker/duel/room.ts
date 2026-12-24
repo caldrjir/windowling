@@ -1,13 +1,20 @@
 /**
  * One online game of the puzzle shelf: a Durable Object with hibernatable WebSockets.
  * Turn rooms seat two players and keep the move list and the result; race rooms time up
- * to MAX_RACERS players on the same puzzle. A room left empty deletes itself after a day.
+ * to MAX_RACERS players on the same puzzle; live rooms are races with an ordered act log
+ * (SQLite table "acts", one round at a time) that every client replays in lockstep.
+ * A room left empty deletes itself after a day.
  */
 import { DurableObject } from 'cloudflare:workers';
 import {
 	CHAT_HISTORY,
+	ACT_GAP,
 	CLAIM_AFTER,
 	COUNTDOWN,
+	LIVE_MIN,
+	LIVE_NEXT_AFTER,
+	MAX_ACTS,
+	MAX_ACTS_PER_PLAYER,
 	MAX_MOVES,
 	MAX_MOVES_SIZE,
 	MAX_RACERS,
@@ -50,6 +57,15 @@ interface Round {
 	/** Race: server time of the start, results by public player id. */
 	startAt: number | null;
 	results: Record<string, RaceResult>;
+	/** Live: server time of the first result; the act log is closed from then on. */
+	sealed?: number | null;
+}
+/** One action of a live round: number, public player id, the act, ms since the start. */
+interface Act {
+	n: number;
+	id: string;
+	a: string;
+	at: number;
 }
 interface ChatLine {
 	nick: string;
@@ -65,6 +81,15 @@ const EXPIRE_AFTER = 24 * 3600_000;
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 
 export class DuelRoom extends DurableObject<DuelEnv> {
+	/** Live rooms: last act per private player id (in memory; a reset on hibernation is harmless). */
+	private lastAct = new Map<string, number>();
+
+	constructor(ctx: DurableObjectState, env: DuelEnv) {
+		super(ctx, env);
+		// Clients ping to notice half-open sockets on phones; answered without waking the room.
+		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+	}
+
 	/** Creates the room once; false when the code is already taken. */
 	async create(meta: RoomMeta): Promise<boolean> {
 		if (await this.ctx.storage.get('meta')) return false;
@@ -116,6 +141,10 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		const players = await this.players();
 		const player = players[me.pid];
 		if (!player) return;
+		if (msg.t === 'act') {
+			await this.act(msg.a, player, me.pid);
+			return;
+		}
 		if (msg.t === 'chat') {
 			const now = Date.now();
 			if (now - player.lastChat < 400) return;
@@ -130,7 +159,7 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		const changed =
 			meta.kind === 'turn'
 				? this.turn(msg, player, players, round)
-				: this.race(msg, player, players, round);
+				: this.race(msg, player, players, round, meta.kind);
 		if (changed) {
 			await this.ctx.storage.put('round', round);
 			if (changed === 'lobby') await this.syncLobby();
@@ -232,19 +261,28 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		player: Player,
 		players: Record<string, Player>,
 		round: Round,
+		kind: RoomMeta['kind'],
 	): boolean | 'lobby' {
 		const now = Date.now();
 		const running = round.startAt !== null && !round.over;
 		const mine = round.results[player.id];
+		const live = kind === 'live';
 		switch (msg.t) {
 			case 'start': {
-				if (running || this.hostId(players) !== player.id) return false;
+				if (this.hostId(players) !== player.id) return false;
+				// A live round can hang on a phone that sleeps with its socket open: the host
+				// may move on a while after the first result.
+				if (running && !(live && round.sealed && now - round.sealed >= LIVE_NEXT_AFTER))
+					return false;
 				const online = this.online();
+				if (live && online.size < LIVE_MIN) return false;
+				if (live) this.clearActs();
 				Object.assign(round, {
 					n: round.startAt === null ? round.n : round.n + 1,
 					seed: newSeed(),
 					diff: msg.diff ?? round.diff,
 					over: null,
+					sealed: null,
 					startAt: now + COUNTDOWN,
 					results: Object.fromEntries(
 						Object.entries(players)
@@ -271,6 +309,7 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 					mistakes: msg.mistakes,
 					score: msg.score,
 				});
+				if (live && !round.sealed) round.sealed = now;
 				this.broadcast({ t: 'done', id: player.id, r: mine });
 				this.raceOver(round, players);
 				return 'lobby';
@@ -278,6 +317,67 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			default:
 				return false;
 		}
+	}
+
+	// ── live rounds ──────────────────────────────────────────────────────────
+
+	private sql(): SqlStorage {
+		const sql = this.ctx.storage.sql;
+		sql.exec(
+			'CREATE TABLE IF NOT EXISTS acts (n INTEGER PRIMARY KEY, id TEXT NOT NULL, a TEXT NOT NULL, at INTEGER NOT NULL)',
+		);
+		return sql;
+	}
+	private clearActs(): void {
+		this.sql().exec('DELETE FROM acts');
+	}
+	private acts(): Act[] {
+		return this.sql()
+			.exec<{ n: number; id: string; a: string; at: number }>(
+				'SELECT n, id, a, at FROM acts ORDER BY n',
+			)
+			.toArray()
+			.map((r) => ({ n: r.n, id: r.id, a: r.a, at: r.at }));
+	}
+
+	/**
+	 * Appends an act to the running live round and sends it to everybody (the sender too):
+	 * its number fixes the order, its time is the room's clock. Only storage calls here, so
+	 * the input gate keeps acts in arrival order.
+	 */
+	private async act(a: string, player: Player, pid: string | null, system = false): Promise<void> {
+		const meta = await this.meta();
+		const round = await this.round();
+		if (meta?.kind !== 'live' || !round || round.startAt === null || round.over || round.sealed)
+			return;
+		const now = Date.now();
+		const mine = round.results[player.id];
+		if (now < round.startAt || !mine || (!system && mine.time !== undefined)) return;
+		if (!system && pid) {
+			if (now - (this.lastAct.get(pid) ?? 0) < ACT_GAP) return;
+			this.lastAct.set(pid, now);
+		}
+		const sql = this.sql();
+		const top = sql
+			.exec<{ n: number | null; at: number | null; c: number }>(
+				'SELECT max(n) AS n, max(at) AS at, count(*) AS c FROM acts',
+			)
+			.one();
+		if (top.c >= MAX_ACTS) return;
+		if (!system) {
+			const own = sql
+				.exec<{ c: number }>('SELECT count(*) AS c FROM acts WHERE id = ?', player.id)
+				.one();
+			if (own.c >= MAX_ACTS_PER_PLAYER) return;
+		}
+		const act: Act = {
+			n: (top.n ?? -1) + 1,
+			id: player.id,
+			a,
+			at: Math.max(now - round.startAt, top.at ?? 0),
+		};
+		sql.exec('INSERT INTO acts (n, id, a, at) VALUES (?, ?, ?, ?)', act.n, act.id, act.a, act.at);
+		this.broadcast({ t: 'act', ...act });
 	}
 
 	/** The round ends when every racer still here has finished. */
@@ -341,12 +441,15 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 				seat: player.seat,
 				meta,
 				round,
+				acts: meta.kind === 'live' ? this.acts() : undefined,
 				players: this.publicPlayers(players),
 				chat,
 				now: Date.now(),
 			}),
 		);
 		this.broadcast({ t: 'players', players: this.publicPlayers(players) }, ws);
+		// Back in a running live round: every game learns it from the log.
+		if (!wasOnline && meta.kind === 'live') await this.act('~on', player, null, true);
 		if (!wasOnline) await this.say({ nick, text: 'join', at: Date.now(), sys: true }, ws);
 		await this.syncLobby();
 	}
@@ -369,9 +472,10 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		await this.ctx.storage.put('players', players);
 		this.broadcast({ t: 'players', players: this.publicPlayers(players, ws) }, ws);
 		await this.say({ nick: player.nick, text: 'leave', at: Date.now(), sys: true }, ws);
-		const round = await this.round();
 		const meta = await this.meta();
-		if (round && meta?.kind === 'race') {
+		if (meta?.kind === 'live') await this.act('~off', player, null, true);
+		const round = await this.round();
+		if (round && meta && meta.kind !== 'turn') {
 			const before = round.over;
 			this.raceOver(round, players);
 			if (round.over !== before) await this.ctx.storage.put('round', round);

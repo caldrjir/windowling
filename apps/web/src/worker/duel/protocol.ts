@@ -6,6 +6,10 @@
  *   turn  two players take turns (chess, gomoku); the room keeps the move list and the
  *         result, the clients check the rules.
  *   race  up to MAX_RACERS players solve the same puzzle (same seed); the room times them.
+ *   live  up to MAX_RACERS players play one real-time game together (reflex, shared boards,
+ *         co-op). Like a race, plus an ordered log of actions: the room numbers every act,
+ *         stamps it with its own clock and sends it to everybody. The clients run the same
+ *         deterministic game over that log (lockstep), so they all see the same state.
  *
  * Client -> room:
  *   hello   { pid, nick }       join; pid is a private per-browser id that keeps the seat
@@ -19,6 +23,7 @@
  *   start   { diff }            race: the host starts a round (new seed, short countdown)
  *   prog    { p }               race: own progress 0..1
  *   done    { ok, mistakes, score? }   race: solved (ok) or out
+ *   act     { a }               live: one action, game-encoded (a tap, a swipe, a turned mirror)
  */
 
 export const MAX_RACERS = 8;
@@ -30,8 +35,17 @@ export const MAX_MOVES = 1000;
 export const MAX_MOVES_SIZE = 100_000;
 export const CLAIM_AFTER = 60_000;
 export const COUNTDOWN = 3500;
+/** Live rooms: the act log of one round, per player and in total, and the minimum gap. */
+export const MAX_ACTS = 4000;
+export const MAX_ACTS_PER_PLAYER = 800;
+export const ACT_GAP = 25;
+export const MAX_ACT = 120;
+/** Live rooms start with at least this many players. */
+export const LIVE_MIN = 2;
+/** Live rooms: the host may start the next round this long after the first result. */
+export const LIVE_NEXT_AFTER = 5000;
 
-export type Kind = 'turn' | 'race';
+export type Kind = 'turn' | 'race' | 'live';
 
 export interface RoomMeta {
 	code: string;
@@ -55,7 +69,8 @@ export type ClientMessage =
 	| { t: 'rematch' }
 	| { t: 'start'; diff: string | null }
 	| { t: 'prog'; p: number }
-	| { t: 'done'; ok: boolean; mistakes: number; score: number | null };
+	| { t: 'done'; ok: boolean; mistakes: number; score: number | null }
+	| { t: 'act'; a: string };
 
 /** Room codes: no 0/O/1/I to read them out loud. */
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -89,6 +104,8 @@ const WHY_RE = /^[a-z][a-z0-9]{0,15}$/;
  */
 export const MAX_MOVE = 320;
 const MOVE_RE = new RegExp(`^[a-zA-Z0-9=+#.,:;_-]{1,${MAX_MOVE}}$`);
+/** A live act. Acts the room adds itself start with "~", which clients cannot send. */
+const ACT_RE = new RegExp(`^[a-zA-Z0-9=+#.,:;_-]{1,${MAX_ACT}}$`);
 
 const num = (v: unknown, min: number, max: number): number | null =>
 	typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null;
@@ -138,6 +155,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
 			const p = num(m.p, 0, 1);
 			return p !== null ? { t: 'prog', p } : null;
 		}
+		case 'act': {
+			const a = match(ACT_RE, m.a);
+			return a ? { t: 'act', a } : null;
+		}
 		case 'done': {
 			const mistakes = int(m.mistakes, 0, 1e6) ?? 0,
 				score = int(m.score, 0, 1e9);
@@ -153,7 +174,7 @@ export function parseCreate(body: unknown): Omit<RoomMeta, 'code' | 'created'> |
 	const b = (body ?? {}) as Record<string, unknown>;
 	const game = match(GAME_RE, b.game),
 		diff = match(DIFF_RE, b.diff);
-	const kind = b.kind === 'turn' || b.kind === 'race' ? b.kind : null;
+	const kind = b.kind === 'turn' || b.kind === 'race' || b.kind === 'live' ? b.kind : null;
 	if (!game || !diff || !kind) return null;
 	return { game, kind, diff, host: cleanNick(b.nick), open: b.open !== false };
 }

@@ -83,6 +83,10 @@
 			turn: L('Online partie s živým soupeřem', 'Live online games'),
 			race: L('Online závody na stejném zadání', 'Online races on the same puzzle'),
 			world: L('Společné světy pro více hráčů', 'Shared multiplayer worlds'),
+			live: L(
+				'Jen online: 2–8 hráčů naráz v reálném čase',
+				'Online only: 2–8 players in real time',
+			),
 		})[kind];
 	// Who is playing what right now (heartbeats from static/games/presence.js).
 	interface Live {

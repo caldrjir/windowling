@@ -14,6 +14,15 @@ const msg = (m: unknown) => parseClientMessage(JSON.stringify(m));
 const PID = 'abcdefABCDEF123456';
 
 describe('duel protocol', () => {
+	it('accepts live acts and refuses room-only ones', () => {
+		expect(msg({ t: 'act', a: '3.7' })).toEqual({ t: 'act', a: '3.7' });
+		expect(msg({ t: 'act', a: 'x'.repeat(120) })).not.toBeNull();
+		expect(msg({ t: 'act', a: 'x'.repeat(121) })).toBeNull();
+		expect(msg({ t: 'act', a: '~off' })).toBeNull();
+		expect(msg({ t: 'act', a: '' })).toBeNull();
+		expect(parseCreate({ game: 'postreh', kind: 'live', diff: 'normal' })?.kind).toBe('live');
+	});
+
 	it('makes readable room codes', () => {
 		for (let i = 0; i < 50; i++) expect(makeCode()).toMatch(CODE_RE);
 		expect(CODE_RE.test('AB1O0')).toBe(false);

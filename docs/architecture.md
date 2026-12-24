@@ -275,7 +275,7 @@ grows with the chronicle.
 
 Every puzzle can be played online, served by the Worker entry like DRIFTWOOD multiplayer.
 
-- `DuelRoom` (SQLite-backed Durable Object, one per room, 5-letter code). Two kinds:
+- `DuelRoom` (SQLite-backed Durable Object, one per room, 5-letter code). Three kinds:
   - **turn** (Šachy, Piškvorky, Tanky, Červíci, Dáma, Lodě, Člověče, Osadníci): two seats, the room keeps the move list and accepts a move
     only from the seat to move (`seatToMove`: colours swap every round). It also records the
     result (game end reported by the clients, resignation, draw by agreement, or a win claimed
@@ -287,6 +287,17 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     A player is identified by a private per-browser id (`gamecenter.pid`), so a reload or a
     dropped connection rejoins the same seat. Chat keeps the last 30 lines. An empty room
     deletes itself after a day (alarm).
+  - **live** (Postřeh, Součty, Paprsky; online-only games for 2-8 players): a race round plus an
+    ordered act log. The room numbers every `act`, stamps it with its own clock (`at`, ms since the
+    start, never decreasing) and sends it to everybody, the sender included. Acts live in the SQLite
+    table `acts` (one round at a time); a player that joins or reloads mid-round gets the whole log in
+    `welcome`. The room also logs `~on` / `~off` when a participant comes back or leaves (clients cannot
+    send `~`), so games can react to it deterministically. Limits: 25 ms between one player's acts, 800
+    per player and 4000 per round. The first `done` seals the log; the host may start the next round
+    5 s later even if a sleeping phone never reports. At least 2 players start a round.
+    Clients (`static/games/puzzle-kit/live.js`) run the game as a pure function of the log
+    (`init` + `apply(state, act)`), time-based rules use `act.at`, so everybody sees the same state;
+    each player reports their own score, and co-op games (`online.coop`) report the team score.
 - `DuelLobby` (one instance): open rooms waiting for players, per game.
 - `api.ts`: `GET /api/duel/rooms?game=<id>`, `POST /api/duel/rooms`,
   `GET /api/duel/rooms/:code`, `GET /api/duel/rooms/:code/ws` (same-origin only).
@@ -354,19 +365,20 @@ Signed-in players keep their progress in their account; anonymous play is unchan
 
 ## Decisions log
 
-| Date       | Decision                                                | Why                                                                                         |
-| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 2026-10-04 | SvelteKit 2.x, TypeScript 5.9                           | Better Auth and tooling support.                                                            |
-| 2026-10-04 | postgres.js over TCP, not Neon HTTP driver              | Works with Docker, Neon, Hyperdrive, any Postgres; real transactions; no lock-in.           |
-| 2026-10-04 | E2E runs the built Worker in workerd (`wrangler dev`)   | Tests the real production runtime.                                                          |
-| 2026-10-04 | Hyperdrive in front of Neon, caching disabled           | Direct Worker→Neon TCP timed out; cached reads would be stale.                              |
-| 2026-10-22 | Life simulation replaced by Windowling Game Center      | Product pivot; DB wiped, old packages removed (history in git).                             |
-| 2026-10-22 | Hub in SvelteKit, games as untouched static pages       | Server-only secrets and a path to DB/multiplayer, without rewriting games.                  |
-| 2026-10-22 | Google-only Better Auth, no anonymous users             | Anonymous play needs no account; localStorage holds progress until cloud saves.             |
-| 2026-10-22 | One shared site password in the Worker entry            | Invite-only for now; must also cover static games, which bypass SvelteKit hooks.            |
-| 2026-10-22 | Kill-switch service worker instead of a caching one     | Old SW would keep serving the removed app; games have no versioned assets for precaching.   |
-| 2026-10-22 | DRIFTWOOD multiplayer in Durable Objects (Worker entry) | WebSockets need a DO; SQLite-backed DOs are on the free plan; no DB needed for world state. |
-| 2026-10-23 | Puzzle games on one shared static kit                   | Daily/streak/levels/quests once for all puzzles; games stay static and self-contained.      |
-| 2026-10-23 | Online puzzles: one generic room DO for turns and races | One server for 13 games; the room enforces turn order and timing, the games keep rules.     |
-| 2026-10-23 | Cloud saves mirror localStorage keys, newest write wins | Games stay untouched; one generic sync script for all games; per-key time stamps.           |
-| 2026-10-23 | Leaderboards per comparable board only                  | Fair rankings: same daily puzzle, same level, same rules; client-reported, range-checked.   |
+| Date       | Decision                                                | Why                                                                                                |
+| ---------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 2026-10-04 | SvelteKit 2.x, TypeScript 5.9                           | Better Auth and tooling support.                                                                   |
+| 2026-10-04 | postgres.js over TCP, not Neon HTTP driver              | Works with Docker, Neon, Hyperdrive, any Postgres; real transactions; no lock-in.                  |
+| 2026-10-04 | E2E runs the built Worker in workerd (`wrangler dev`)   | Tests the real production runtime.                                                                 |
+| 2026-10-04 | Hyperdrive in front of Neon, caching disabled           | Direct Worker→Neon TCP timed out; cached reads would be stale.                                     |
+| 2026-10-22 | Life simulation replaced by Windowling Game Center      | Product pivot; DB wiped, old packages removed (history in git).                                    |
+| 2026-10-22 | Hub in SvelteKit, games as untouched static pages       | Server-only secrets and a path to DB/multiplayer, without rewriting games.                         |
+| 2026-10-22 | Google-only Better Auth, no anonymous users             | Anonymous play needs no account; localStorage holds progress until cloud saves.                    |
+| 2026-10-22 | One shared site password in the Worker entry            | Invite-only for now; must also cover static games, which bypass SvelteKit hooks.                   |
+| 2026-10-22 | Kill-switch service worker instead of a caching one     | Old SW would keep serving the removed app; games have no versioned assets for precaching.          |
+| 2026-10-22 | DRIFTWOOD multiplayer in Durable Objects (Worker entry) | WebSockets need a DO; SQLite-backed DOs are on the free plan; no DB needed for world state.        |
+| 2026-10-23 | Puzzle games on one shared static kit                   | Daily/streak/levels/quests once for all puzzles; games stay static and self-contained.             |
+| 2026-12-24 | Live online games: an ordered act log, lockstep clients | Real-time and co-op games on the same room DO; no game rules on the server, same state everywhere. |
+| 2026-10-23 | Online puzzles: one generic room DO for turns and races | One server for 13 games; the room enforces turn order and timing, the games keep rules.            |
+| 2026-10-23 | Cloud saves mirror localStorage keys, newest write wins | Games stay untouched; one generic sync script for all games; per-key time stamps.                  |
+| 2026-10-23 | Leaderboards per comparable board only                  | Fair rankings: same daily puzzle, same level, same rules; client-reported, range-checked.          |
