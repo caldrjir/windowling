@@ -3144,6 +3144,71 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'barvy',
+		online: 'live',
+		title: 'BAREVNÁ BITVA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Kudy jedeš, tudy maluješ.',
+		description:
+			'Akční hra jen online pro 2 až 6 hráčů. Každý je kulička se svou barvou a palcem ji řídí po hřišti, kudy jede, tudy maluje, i přes barvu ostatních. Bomby, turbo a široký štětec zamíchají pořadím. Po 90 sekundách vyhrává největší zabarvená plocha.',
+		genres: ['Jen online', 'Akce', '2–6 hráčů'],
+		features: ['2–6 hráčů naráz', 'Páčka pod palcem', 'Bomby, turbo a štětec', 'Kolo za 90 sekund'],
+		en: {
+			tagline: 'Wherever you roll, you paint.',
+			description:
+				'An online-only action game for 2 to 6 players. Everyone is a ball with their own colour, steered with a thumb; wherever it rolls it paints, even over the others. Bombs, turbo and a wide brush shake up the order. After 90 seconds the biggest painted area wins.',
+			genres: ['Online only', 'Action', '2–6 players'],
+			features: [
+				'2–6 players at once',
+				'Thumb stick',
+				'Bombs, turbo and brush',
+				'90-second rounds',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/barvy/index.html',
+		colors: ['#ff4fd8', '#55f6ff', '#ffd166'],
+		statsKey: 'gamecenter.stats.barvy',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0d0a22';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const blobs: [string, number, number, number][] = [
+				['#55f6ff', 0.3, 0.35, 0],
+				['#ff4fd8', 0.68, 0.62, 2],
+				['#ffd166', 0.72, 0.28, 4],
+			];
+			for (const [c, bx, by, ph] of blobs) {
+				const r = m * (0.2 + 0.03 * Math.sin(t * 1.3 + ph));
+				ctx.fillStyle = c;
+				ctx.globalAlpha = 0.8;
+				ctx.beginPath();
+				for (let i = 0; i <= 24; i++) {
+					const a = (i / 24) * TAU;
+					const rr = r * (1 + 0.12 * Math.sin(a * 5 + t + ph));
+					const x = w * bx + Math.cos(a) * rr;
+					const y = h * by + Math.sin(a) * rr;
+					if (i) ctx.lineTo(x, y);
+					else ctx.moveTo(x, y);
+				}
+				ctx.fill();
+				ctx.globalAlpha = 1;
+				const px = w * bx + Math.cos(t * 1.5 + ph) * r * 0.9;
+				const py = h * by + Math.sin(t * 1.5 + ph) * r * 0.9;
+				ctx.fillStyle = '#fff';
+				ctx.beginPath();
+				ctx.arc(px, py, m * 0.045, 0, TAU);
+				ctx.fill();
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(px, py, m * 0.032, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
 		id: 'hokej',
 		online: 'live',
 		title: 'VZDUŠNÝ HOKEJ',
