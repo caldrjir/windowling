@@ -366,6 +366,151 @@ test(
 	},
 );
 
+// ── Live games: online only, 2-8 players, every act ordered and timed by the room ──
+
+/** Ann creates a live game, Bob joins by link, Ann starts it once both are in. */
+async function liveStart(browser: Browser, game: string, diff?: string) {
+	const ann = await player(browser, 'Ann');
+	const bob = await player(browser, 'Bob');
+	const code = await create(ann.page, game);
+	// Alone in the room the game cannot start.
+	await expect(ann.page.locator('#kStart')).toBeDisabled();
+	await bob.page.goto(`/games/${game}/index.html?duel=${code}`);
+	await expect(ann.page.locator('.k-plist li')).toHaveCount(2);
+	if (diff) await ann.page.locator(`.k-chip[data-diff="${diff}"]`).click();
+	await ann.page.locator('#kStart').click();
+	await expect(bob.page.locator('#kCount')).toBeVisible();
+	return { ann, bob };
+}
+const state = (page: Page, expr: string) =>
+	page.evaluate(`JSON.stringify(Kit._test.inst._state()${expr})`);
+
+for (const game of ['postreh', 'soucty', 'paprsky']) {
+	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await page.goto(`/games/${game}/index.html`);
+		await expect(page.locator('.k-hero h1')).toBeVisible();
+		await expect(page.locator('[data-k="free"], [data-k="daily"], [data-k="level"]')).toHaveCount(
+			0,
+		);
+		await page.locator('[data-k="online"]').click();
+		await expect(page.locator('#kCreate')).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+}
+
+test(
+	'postreh online: the first correct tap scores for everybody, a wrong one locks out',
+	{ tag: '@postreh' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		test.setTimeout(90_000);
+		const { ann, bob } = await liveStart(browser, 'postreh');
+		await expect(ann.page.locator('.pr-t').first()).toBeVisible({ timeout: 10_000 });
+		// Every round: Bob taps a wrong tile, Ann the right one.
+		while (!(await result(ann.page).isVisible())) {
+			const a = (await ann.page.evaluate('Kit._test.inst && Kit._test.inst._answer()')) as {
+				r: number;
+				i: number;
+			} | null;
+			if (a) {
+				const n = await bob.page.locator('.pr-t').count();
+				if (n)
+					await bob.page.locator(`.pr-t[data-i="${(a.i + 1) % n}"]`).dispatchEvent('pointerdown');
+				await ann.page.waitForTimeout(150);
+				await ann.page
+					.locator(`.pr-t[data-i="${a.i}"]`)
+					.dispatchEvent('pointerdown')
+					.catch(() => {});
+			}
+			await ann.page.waitForTimeout(250);
+		}
+		await expect(result(ann.page)).toHaveText('Vítězství!');
+		await expect(result(bob.page)).toHaveText('Konec hry');
+		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		await expect(ann.page.locator('#kModal .k-stand li').first()).toContainText('Ann');
+		await expect(ann.page.locator('#kNextRound')).toBeVisible();
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
+test(
+	'soucty online: one shared board, a contested path goes to whoever was first',
+	{ tag: '@soucty' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		const { ann, bob } = await liveStart(browser, 'soucty');
+		await expect(ann.page.locator('.sc-c').first()).toBeVisible({ timeout: 10_000 });
+		await expect(bob.page.locator('.sc-c').first()).toBeVisible({ timeout: 10_000 });
+		expect(await state(ann.page, '.cols')).toEqual(await state(bob.page, '.cols'));
+		// Both send the same path at once: the room orders them, only the first one counts.
+		for (let k = 0; k < 3; k++) {
+			const mv = (await ann.page.evaluate('Kit._test.inst._move()')) as string;
+			// The room drops acts closer than 25 ms from one player (no human swipes faster).
+			await ann.page.waitForTimeout(100);
+			await Promise.all([
+				ann.page.evaluate(`Kit._test.inst.net.send(${JSON.stringify(mv)})`),
+				bob.page.evaluate(`Kit._test.inst.net.send(${JSON.stringify(mv)})`),
+			]);
+			await expect
+				.poll(async () => {
+					const s = JSON.parse(await state(ann.page, '.score')) as Record<string, number>;
+					return Object.values(s).reduce((a, b) => a + b, 0);
+				})
+				.toBe((k + 1) * 4);
+		}
+		await expect.poll(() => state(bob.page, '.cols')).toEqual(await state(ann.page, '.cols'));
+		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
+test(
+	'paprsky online: each player turns only their own mirrors, the team clears a board',
+	{ tag: '@paprsky' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		const { ann, bob } = await liveStart(browser, 'paprsky');
+		await expect(ann.page.locator('.pp-m').first()).toBeVisible({ timeout: 10_000 });
+		// Ann cannot turn Bob's mirrors.
+		const theirs = ann.page.locator('.pp-m:not(.mine)').first();
+		const before = await state(ann.page, '.o');
+		await theirs.dispatchEvent('pointerdown');
+		await expect(ann.page.locator('.k-toast')).toContainText('otáčí');
+		expect(await state(ann.page, '.o')).toBe(before);
+		// Each turns their own mirrors into the solution until the board is cleared (the beam
+		// may hit every crystal before all mirrors match the stored solution).
+		for (let i = 0; i < 40 && (await state(ann.page, '.b')) === '0'; i++) {
+			for (const p of [ann.page, bob.page]) {
+				const todo = (await p.evaluate('Kit._test.inst._todo()')) as string[];
+				const k = todo[0]?.split('.')[2];
+				if (k && todo[0]?.startsWith('t.0.'))
+					await p
+						.locator(`.pp-m[data-k="${k}"]`)
+						.dispatchEvent('pointerdown', {}, { timeout: 2000 })
+						.catch(() => {});
+			}
+			await ann.page.waitForTimeout(150);
+		}
+		await expect(ann.page.locator('#ppSolved')).toHaveText('1');
+		await expect(bob.page.locator('#ppSolved')).toHaveText('1');
+		// Skipping needs both votes.
+		await ann.page.locator('#ppSkip').click();
+		await expect(bob.page.locator('#ppSkip')).toContainText('1/2');
+		await bob.page.locator('#ppSkip').click();
+		await expect.poll(() => state(ann.page, '.b')).toBe('2');
+		expect(await state(ann.page, '.o')).toEqual(await state(bob.page, '.o'));
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
 test('online games reject bad requests', async ({ request }, info) => {
 	test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
 	expect(

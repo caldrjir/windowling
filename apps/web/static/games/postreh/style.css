@@ -1,0 +1,24 @@
+/* POSTŘEH – rychlá mřížka na mobil */
+.pr-wrap { display: grid; justify-items: center; gap: 10px; width: 100%; max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+.pr-top { display: grid; gap: 6px; justify-items: center; width: 100%; }
+.pr-round { font-family: var(--f-d); font-size: 13px; letter-spacing: .14em; color: var(--muted); }
+.pr-prompt { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 8px 18px; border-radius: 18px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); font-family: var(--f-d); font-size: clamp(18px, 5vw, 24px); text-align: center; }
+.pr-prompt svg { width: 48px; height: 48px; fill: var(--k); filter: drop-shadow(0 0 8px var(--k)); }
+.pr-prompt .pr-dots { width: 120px; height: 80px; fill: #fff; filter: drop-shadow(0 0 4px var(--a)); }
+.pr-time { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.pr-time u { display: block; height: 100%; background: linear-gradient(90deg, var(--b), var(--a)); border-radius: 99px; }
+.pr-grid { --gap: 8px; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: var(--gap); width: min(100%, 62vh, 480px); aspect-ratio: 1; touch-action: manipulation; }
+.pr-t { display: grid; place-items: center; border: 0; padding: 10%; border-radius: 16px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px var(--line); color: #fff; cursor: pointer; transition: transform .08s, background .15s, opacity .2s; }
+.pr-t svg { width: 100%; height: 100%; fill: var(--k); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--k) 60%, transparent)); }
+.pr-t b { font-family: var(--f-d); font-size: clamp(20px, 7vw, 34px); font-variant-numeric: tabular-nums; }
+.pr-t:active, .pr-t.press { transform: scale(.92); background: rgba(255,255,255,.14); }
+.pr-grid.locked .pr-t { opacity: .35; }
+.pr-grid.done .pr-t { opacity: .3; }
+.pr-grid.done .pr-t.ans { opacity: 1; background: color-mix(in srgb, var(--a) 30%, transparent); box-shadow: 0 0 0 2px var(--a), 0 0 24px -4px var(--a); }
+.pr-msg { min-height: 24px; text-align: center; color: var(--muted); }
+.pr-msg b { color: #fff; }
+.pr-art { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 160px; }
+.pr-art i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; background: rgba(255,255,255,.07); animation: prPop 2.4s var(--d) infinite; }
+.pr-art svg { width: 70%; fill: var(--k); }
+.pr-art b { font-family: var(--f-d); font-size: 20px; }
+@keyframes prPop { 0%, 80%, 100% { transform: scale(1); } 85% { transform: scale(.85); } }

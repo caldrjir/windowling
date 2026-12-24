@@ -9,7 +9,8 @@ Read `docs/product.md` and `docs/architecture.md` before larger changes.
 games with a shared shell, language switch, per-game stats and Google sign-in. The library
 holds two shelves: action games (**VOIDBORN**, **STARSPIRE**, **DRIFTWOOD** with multiplayer worlds) and
 **Puzzles** (Sudoku, Nonograms, Kakuro, Pulsar falling blocks, Fúze/2048, Miny,
-Omalovánky colour by number, Mahjong, Skládačka jigsaw, Šachy chess, Piškvorky gomoku, Sokoban, Clickomania, Rybky à la Fish Fillets, Mlsoun maze chase à la Pac-Man, Had snake, Skokan à la Doodle Jump, Vlak à la the Czech classic Vlak (train), Bombarďák à la Bomberman, Dáma (Czech draughts, online for two), Lodě battleship (online for two), Člověče, nezlob se (online for two), Osadníci settlers à la Catan (online for two), Tanky two-player artillery, Červíci worms war) built on a shared puzzle kit, plus Vesnička, an idle village game of its own (no kit). A second header tab, Game wikis, lists guide pages for games we play with friends (Gray Zone Warfare). Later games will store progress in Postgres.
+Omalovánky colour by number, Mahjong, Skládačka jigsaw, Šachy chess, Piškvorky gomoku, Sokoban, Clickomania, Rybky à la Fish Fillets, Mlsoun maze chase à la Pac-Man, Had snake, Skokan à la Doodle Jump, Vlak à la the Czech classic Vlak (train), Bombarďák à la Bomberman, Dáma (Czech draughts, online for two), Lodě battleship (online for two), Člověče, nezlob se (online for two), Osadníci settlers à la Catan (online for two), Tanky two-player artillery, Červíci worms war, and the online-only party games for 2-8 phones Postřeh reflex,
+Součty shared number board and Paprsky co-op lasers) built on a shared puzzle kit, plus Vesnička, an idle village game of its own (no kit). A second header tab, Game wikis, lists guide pages for games we play with friends (Gray Zone Warfare). Later games will store progress in Postgres.
 
 (Until v0.x the repo held a life simulation; it was removed in the Game Center rewrite.
 Its history is in git and `CHANGELOG.md`.)
@@ -82,7 +83,9 @@ generate(seed, diff), create(el, puzzle, saved, api), rules })`; its catalogue e
 seed (daily puzzles and Path levels are the same for everyone) and give a unique solution; test
 them in Node before shipping. Add it to `apps/web/e2e/puzzles.test.ts`. For online play add
 `online: { kind: 'race' }` and an instance `progress()` (0..1), or `kind: 'turn'` and play
-through `opts.net` (see `docs/architecture.md`, Online puzzles). Leaderboards come for free
+through `opts.net` (see `docs/architecture.md`, Online puzzles). A game played only online with
+2-8 people sets `onlineOnly: true, online: { kind: 'live', min, coop? }`, loads
+`../puzzle-kit/live.js` and runs as a pure function of the room's act log (`KitLive.run`). Leaderboards come for free
 (daily, levels, `metric: 'score'` or `ranked: true` free modes); keep diffs whose puzzles differ
 per game (random deals) unranked.
 

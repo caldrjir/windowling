@@ -1,0 +1,29 @@
+/* PAPRSKY – laser, zrcadla v barvách hráčů */
+.pp-wrap { display: grid; justify-items: center; gap: 10px; width: 100%; user-select: none; -webkit-user-select: none; }
+.pp-top { width: 100%; }
+.pp-head { display: flex; gap: 8px; }
+.pp-head div { display: grid; justify-items: center; padding: 6px 14px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); min-width: 86px; }
+.pp-head small { color: var(--muted); font-size: 10.5px; letter-spacing: .16em; font-weight: 700; }
+.pp-head b { font-family: var(--f-d); font-size: 20px; font-variant-numeric: tabular-nums; }
+.pp-head .hot b { color: #ff7a3d; }
+.pp-hint { margin: 0; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.pp-hint i { width: 12px; height: 12px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 8px var(--pc); }
+.pp-board { width: min(100%, calc(100vh - 290px), 520px); min-width: 260px; aspect-ratio: 1; touch-action: manipulation; }
+.pp-board svg, .pp-art { width: 100%; height: 100%; display: block; }
+.pp-board.done { filter: saturate(.4) brightness(.7); }
+.pp-bg { fill: rgba(6, 4, 18, .6); stroke: var(--line-2); stroke-width: .4; }
+.pp-grid { stroke: rgba(255,255,255,.06); stroke-width: .3; }
+.pp-wall { fill: #2a2840; stroke: rgba(255,255,255,.12); stroke-width: .4; }
+.pp-gem { fill: rgba(255,255,255,.18); stroke: rgba(255,255,255,.5); stroke-width: .4; transition: fill .2s; }
+.pp-gem.lit { fill: #fff27a; stroke: #fff; filter: drop-shadow(0 0 2px #fff27a); }
+.pp-beam { fill: none; stroke: #ff4f6d; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #ff4f6d); }
+.pp-board.won .pp-beam { stroke: #7dff9b; filter: drop-shadow(0 0 2px #7dff9b); }
+.pp-laser { fill: #ff4f6d; stroke: #fff; stroke-width: .6; }
+.pp-m { cursor: pointer; }
+.pp-m circle { fill: color-mix(in srgb, var(--pc) 16%, transparent); stroke: none; }
+.pp-m path { stroke: var(--pc); stroke-width: 1.9; stroke-linecap: round; filter: drop-shadow(0 0 1px var(--pc)); }
+.pp-m.mine circle { fill: color-mix(in srgb, var(--pc) 22%, transparent); stroke: var(--pc); stroke-width: .35; stroke-dasharray: 1.2 1; animation: ppMine 1.6s ease-in-out infinite alternate; }
+.pp-m:not(.mine) { opacity: .7; }
+.pp-m.press path { stroke: #fff; }
+@keyframes ppMine { to { fill: color-mix(in srgb, var(--pc) 40%, transparent); } }
+.pp-acts .k-btn.on { box-shadow: inset 0 0 0 1.5px var(--a); color: var(--a); }

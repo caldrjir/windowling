@@ -20,8 +20,9 @@ export type GameGroup = 'action' | 'puzzle';
  * Genres in the library under the featured games, in order. A game names its category;
  * new genres get an entry here.
  */
-export type GameCategory = 'duo' | 'logic' | 'arcade' | 'strategy' | 'board' | 'relax';
+export type GameCategory = 'party' | 'duo' | 'logic' | 'arcade' | 'strategy' | 'board' | 'relax';
 export const CATEGORIES: { id: GameCategory; title: [string, string] }[] = [
+	{ id: 'party', title: ['Jen online s partou', 'Online with friends'] },
 	{ id: 'duo', title: ['Pro dva hráče', 'Two players'] },
 	{ id: 'logic', title: ['Logické hlavolamy', 'Logic puzzles'] },
 	{ id: 'arcade', title: ['Arkádové', 'Arcade'] },
@@ -47,8 +48,11 @@ export interface Game extends GameTexts {
 	statsKey: string;
 	/** Needs mouse + keyboard: phones and tablets cannot launch it. */
 	desktopOnly?: boolean;
-	/** Online play: live turn-based games, races on the same puzzle, or shared worlds. */
-	online?: 'turn' | 'race' | 'world';
+	/**
+	 * Online play: live turn-based games, races on the same puzzle, shared worlds, or live
+	 * games for 2-8 players (online only, real time, some cooperative).
+	 */
+	online?: 'turn' | 'race' | 'world' | 'live';
 	/** The leaderboard the center shows (puzzles: today's daily puzzle). */
 	record?: { board: string; label: [string, string] };
 	cover(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void;

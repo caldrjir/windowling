@@ -828,6 +828,18 @@ const versusLabels = {
 	achievements: ['Úspěchy', 'Achievements'],
 } satisfies Record<string, [string, string]>;
 
+/** Online-only live games (Postřeh, Součty, Paprsky): games played and online wins. */
+const liveLabels = {
+	solved: ['Odehrané hry', 'Games played'],
+	online: ['Výhry online', 'Online wins'],
+	rank: ['Hodnost', 'Rank'],
+	achievements: ['Úspěchy', 'Achievements'],
+} satisfies Record<string, [string, string]>;
+const liveRecord = {
+	board: 'online:wins',
+	label: ['Výhry online', 'Online wins'] as [string, string],
+};
+
 const common = {
 	cs: [
 		'Denní výzva + série',
@@ -2837,6 +2849,188 @@ export const PUZZLE_GAMES: Game[] = [
 				bx = (w - 1200 * s) / 2 + Math.sin(t * 0.25) * w * 0.02,
 				by = (h - 800 * s) / 2;
 			ctx.drawImage(img, bx, by, 1200 * s, 800 * s);
+		},
+	},
+	{
+		id: 'postreh',
+		online: 'live',
+		title: 'POSTŘEH',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Kdo klepne první, bere bod.',
+		description:
+			'Postřehovka jen online pro 2 až 8 hráčů, dělaná na mobil. Každé kolo ukáže úkol (najdi tvar, najdi ten jiný, největší číslo, spočítej tečky) a mřížku dlaždic. Bod bere, kdo první klepne správně, o pořadí rozhoduje server. Kdo klepne vedle, má do konce kola stop.',
+		genres: ['Jen online', 'Postřeh', '2–8 hráčů'],
+		features: ['2–8 hráčů naráz', '12 rychlých kol', '4 druhy úkolů', 'Férové pořadí ze serveru'],
+		en: {
+			tagline: 'First correct tap scores.',
+			description:
+				'An online-only reflex game for 2 to 8 players, made for phones. Each round shows a task (find the shape, find the odd one, biggest number, count the dots) and a grid of tiles. The first correct tap scores; the server decides the order. A wrong tap locks you out until the round ends.',
+			genres: ['Online only', 'Reflex', '2–8 players'],
+			features: [
+				'2–8 players at once',
+				'12 quick rounds',
+				'4 kinds of tasks',
+				'Fair order from the server',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/postreh/index.html',
+		colors: ['#ffc04d', '#ff5f7e', '#5d9bff'],
+		statsKey: 'gamecenter.stats.postreh',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ffc04d', '#ff5f7e', '#5d9bff'], 41);
+			const n = 4;
+			const s = Math.min((w * 0.62) / n, (h * 0.66) / n);
+			const x0 = w / 2 - (s * n) / 2;
+			const y0 = h * 0.1;
+			const colors = ['#ff5f7e', '#ffc04d', '#3ddc97', '#5d9bff', '#c06bff'];
+			// one tile lights up and gets tapped, again and again
+			const hot = Math.floor(t * 0.8) % (n * n);
+			const pulse = (t * 0.8) % 1;
+			for (let i = 0; i < n * n; i++) {
+				const x = x0 + (i % n) * s;
+				const y = y0 + Math.floor(i / n) * s;
+				const k = i === hot ? 1 - 0.12 * Math.sin(Math.min(1, pulse * 3) * Math.PI) : 1;
+				const r = (s / 2 - 4) * k;
+				ctx.fillStyle = i === hot ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.07)';
+				ctx.beginPath();
+				ctx.roundRect(x + s / 2 - r, y + s / 2 - r, r * 2, r * 2, r * 0.35);
+				ctx.fill();
+				ctx.fillStyle = colors[(i * 7 + 3) % colors.length] ?? '#fff';
+				ctx.beginPath();
+				if (i % 3 === 0) ctx.arc(x + s / 2, y + s / 2, r * 0.55, 0, TAU);
+				else if (i % 3 === 1) {
+					ctx.moveTo(x + s / 2, y + s / 2 - r * 0.6);
+					ctx.lineTo(x + s / 2 + r * 0.6, y + s / 2 + r * 0.5);
+					ctx.lineTo(x + s / 2 - r * 0.6, y + s / 2 + r * 0.5);
+				} else ctx.rect(x + s / 2 - r * 0.5, y + s / 2 - r * 0.5, r, r);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'soucty',
+		online: 'live',
+		title: 'SOUČTY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jedna plocha čísel pro všechny.',
+		description:
+			'Hlavolam jen online pro 2 až 8 hráčů na jedné společné ploše číslic. Tahem prstu spoj sousední čísla, která dají přesně cílový součet, a seber je dřív než ostatní. Delší cesty dávají víc bodů, nová čísla padají shora. 90 sekund.',
+		genres: ['Jen online', 'Čísla', '2–8 hráčů'],
+		features: ['Společná plocha pro všechny', 'Tah prstem', 'Cíl 10 nebo 15', '90sekundové hry'],
+		en: {
+			tagline: 'One board of digits for everyone.',
+			description:
+				'An online-only puzzle for 2 to 8 players on one shared board of digits. Swipe neighbouring digits that add up to exactly the target and grab them before the others do. Longer paths score more; new digits drop from the top. 90 seconds.',
+			genres: ['Online only', 'Numbers', '2–8 players'],
+			features: ['One board for everyone', 'Swipe to play', 'Target 10 or 15', '90-second games'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/soucty/index.html',
+		colors: ['#55f6ff', '#3ddc97', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.soucty',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#55f6ff', '#3ddc97', '#ff4fd8'], 43);
+			const cols = 5;
+			const rows = 4;
+			const s = Math.min((w * 0.66) / cols, (h * 0.62) / rows);
+			const x0 = w / 2 - (s * cols) / 2;
+			const y0 = h * 0.12;
+			const digits = [3, 7, 2, 5, 8, 1, 4, 6, 9, 2, 6, 4, 3, 5, 1, 8, 2, 7, 4, 6];
+			// a path 3 + 7 (+ ...) lights up step by step
+			const path = [0, 1, 6, 11];
+			const lit = Math.floor((t * 1.2) % (path.length + 2));
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.font = `700 ${Math.round(s * 0.45)}px Unbounded, sans-serif`;
+			for (let i = 0; i < cols * rows; i++) {
+				const x = x0 + (i % cols) * s;
+				const y = y0 + Math.floor(i / cols) * s;
+				const on = path.indexOf(i);
+				const active = on >= 0 && on < lit;
+				ctx.fillStyle = active ? '#55f6ff' : 'rgba(255,255,255,0.09)';
+				ctx.beginPath();
+				ctx.roundRect(x + 3, y + 3, s - 6, s - 6, s * 0.22);
+				ctx.fill();
+				ctx.fillStyle = active ? '#07051a' : '#fff';
+				ctx.fillText(String(digits[i] ?? 0), x + s / 2, y + s / 2 + 1);
+			}
+		},
+	},
+	{
+		id: 'paprsky',
+		online: 'live',
+		title: 'PAPRSKY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Laser, zrcadla a tým, který se musí domluvit.',
+		description:
+			'Kooperativní hlavolam jen online pro 2 až 8 hráčů. Laser musí zasáhnout všechny krystaly, ale každé zrcadlo smí otočit jen hráč jeho barvy, takže se tým musí domluvit. Za 150 sekund vyřešte co nejvíc desek; každá jde vyřešit.',
+		genres: ['Jen online', 'Spolupráce', '2–8 hráčů'],
+		features: [
+			'Kooperace pro 2–8',
+			'Každý má svá zrcadla',
+			'Vždy řešitelné desky',
+			'Hlasování o přeskočení',
+		],
+		en: {
+			tagline: 'Lasers, mirrors and a team that has to talk.',
+			description:
+				'An online-only co-op puzzle for 2 to 8 players. The laser must hit every crystal, but each mirror can only be turned by the player of its colour, so the team has to talk it through. Solve as many boards as you can in 150 seconds; every board can be solved.',
+			genres: ['Online only', 'Co-op', '2–8 players'],
+			features: [
+				'Co-op for 2–8',
+				'Everyone has their own mirrors',
+				'Always solvable boards',
+				'Vote to skip',
+			],
+		},
+		statLabels: { ...liveLabels, online: ['Splněné hry', 'Games cleared'] },
+		record: { board: 'online:wins', label: ['Splněné hry', 'Games cleared'] },
+		path: '/games/paprsky/index.html',
+		colors: ['#ff4f6d', '#fff27a', '#55f6ff'],
+		statsKey: 'gamecenter.stats.paprsky',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ff4f6d', '#fff27a', '#55f6ff'], 47);
+			const s = Math.min(w, h) * 0.16;
+			const cx = w / 2;
+			const cy = h * 0.42;
+			// beam: in from the left, down at the first mirror, right at the second
+			const a = { x: cx - s * 1.5, y: cy - s };
+			const b = { x: cx - s * 1.5, y: cy + s };
+			const glow = 0.6 + 0.4 * Math.sin(t * 3);
+			ctx.strokeStyle = `rgba(255,79,109,${glow.toFixed(2)})`;
+			ctx.lineWidth = Math.max(2, s * 0.08);
+			ctx.lineCap = 'round';
+			ctx.beginPath();
+			ctx.moveTo(0, a.y);
+			ctx.lineTo(a.x, a.y);
+			ctx.lineTo(b.x, b.y);
+			ctx.lineTo(w, b.y);
+			ctx.stroke();
+			const mirror = (x: number, y: number, slash: boolean, c: string) => {
+				ctx.strokeStyle = c;
+				ctx.lineWidth = Math.max(3, s * 0.12);
+				ctx.beginPath();
+				ctx.moveTo(x - s * 0.35, y + (slash ? s * 0.35 : -s * 0.35));
+				ctx.lineTo(x + s * 0.35, y + (slash ? -s * 0.35 : s * 0.35));
+				ctx.stroke();
+			};
+			mirror(a.x, a.y, false, '#55f6ff');
+			mirror(b.x, b.y, false, '#ff4fd8');
+			for (const gx of [cx, cx + s * 1.4]) {
+				ctx.fillStyle = '#fff27a';
+				ctx.beginPath();
+				ctx.moveTo(gx, b.y - s * 0.3);
+				ctx.lineTo(gx + s * 0.25, b.y);
+				ctx.lineTo(gx, b.y + s * 0.3);
+				ctx.lineTo(gx - s * 0.25, b.y);
+				ctx.fill();
+			}
 		},
 	},
 ];
