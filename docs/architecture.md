@@ -298,7 +298,7 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     Clients (`static/games/puzzle-kit/live.js`) run the game as a pure function of the log
     (`init` + `apply(state, act)`), time-based rules use `act.at`, so everybody sees the same state;
     each player reports their own score, and co-op games (`online.coop`) report the team score.
-  - **live, fast** (action games: Světelné stopy, Sumo aréna): the same room created with `fast: true`
+  - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej): the same room created with `fast: true`
     (4000 acts per player, 16000 per round) and `max` players. An act is an input,
     `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
     (`static/games/puzzle-kit/action.js`): an input applies at its proposed tick clamped to

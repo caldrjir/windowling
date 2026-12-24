@@ -385,7 +385,7 @@ async function liveStart(browser: Browser, game: string, diff?: string) {
 const state = (page: Page, expr: string) =>
 	page.evaluate(`JSON.stringify(Kit._test.inst._state()${expr})`);
 
-for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo']) {
+for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo', 'hokej']) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
@@ -536,6 +536,25 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
 			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
 			await w.dispatchEvent('pointerup', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
+		},
+	],
+	[
+		'hokej',
+		'both drag their paddles',
+		async (p, b) => {
+			const c = p.locator('.ka-canvas');
+			const x = b.x + b.width / 2;
+			const y = b.y + b.height * 0.8;
+			await c.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
+			for (let i = 1; i <= 4; i++) {
+				await c.dispatchEvent('pointermove', {
+					pointerId: 1,
+					clientX: x + i * 12,
+					clientY: y - i * 10,
+				});
+				await p.waitForTimeout(90);
+			}
+			await c.dispatchEvent('pointerup', { pointerId: 1 });
 		},
 	],
 ];

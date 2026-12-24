@@ -3144,6 +3144,85 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'hokej',
+		online: 'live',
+		title: 'VZDUŠNÝ HOKEJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Souboj dvou mobilů o 7 gólů.',
+		description:
+			'Akční hra jen online pro dva. Každý vidí svou branku dole a prstem táhne pálku po své polovině stolu. Puk se odráží od mantinelů a s každým odpalem zrychluje, hvězda na středu dá na chvíli větší pálku. Kdo první dá 7 gólů, vyhrává.',
+		genres: ['Jen online', 'Akce', '2 hráči'],
+		features: ['Souboj dvou mobilů', 'Pálka za prstem', 'Puk, který zrychluje', 'Do 7 gólů'],
+		en: {
+			tagline: 'A duel of two phones, first to 7.',
+			description:
+				'An online-only action game for two. Each player sees their own goal at the bottom and drags a paddle around their half of the table. The puck bounces off the boards and speeds up with every hit, and a star at the centre gives a bigger paddle for a while. First to 7 goals wins.',
+			genres: ['Online only', 'Action', '2 players'],
+			features: [
+				'Two phones face off',
+				'Paddle follows your finger',
+				'Puck that speeds up',
+				'First to 7 goals',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/hokej/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#f4f6ff'],
+		statsKey: 'gamecenter.stats.hokej',
+		cover(ctx, w, h, t) {
+			const bg = ctx.createLinearGradient(0, 0, 0, h);
+			bg.addColorStop(0, '#0b1030');
+			bg.addColorStop(0.5, '#121a48');
+			bg.addColorStop(1, '#0b1030');
+			ctx.fillStyle = bg;
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+			ctx.lineWidth = Math.max(1, m * 0.01);
+			ctx.beginPath();
+			ctx.moveTo(0, h / 2);
+			ctx.lineTo(w, h / 2);
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(w / 2, h / 2, m * 0.16, 0, TAU);
+			ctx.stroke();
+			ctx.lineWidth = Math.max(3, m * 0.03);
+			for (const [y, c] of [
+				[h, '#55f6ff'],
+				[0, '#ff4fd8'],
+			] as [number, string][]) {
+				ctx.strokeStyle = c;
+				ctx.beginPath();
+				ctx.moveTo(w / 2 - m * 0.2, y);
+				ctx.lineTo(w / 2 + m * 0.2, y);
+				ctx.stroke();
+			}
+			// the puck flies between two paddles
+			const k = (t * 0.6) % 1;
+			const f = k < 0.5 ? k * 2 : 2 - k * 2;
+			const px = w / 2 + Math.sin(t * 1.7) * w * 0.25;
+			const py = h * (0.75 - 0.5 * f);
+			const disc = (x: number, y: number, r: number, c: string) => {
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, r, 0, TAU);
+				ctx.fill();
+				ctx.fillStyle = 'rgba(0,0,0,0.3)';
+				ctx.beginPath();
+				ctx.arc(x, y, r * 0.55, 0, TAU);
+				ctx.fill();
+			};
+			disc(w / 2 + Math.sin(t * 1.1) * w * 0.2, h * 0.82, m * 0.09, '#55f6ff');
+			disc(w / 2 + Math.sin(t * 1.3 + 1) * w * 0.2, h * 0.18, m * 0.09, '#ff4fd8');
+			ctx.fillStyle = '#f4f6ff';
+			ctx.beginPath();
+			ctx.arc(px, py, m * 0.05, 0, TAU);
+			ctx.fill();
+		},
+	},
+	{
 		id: 'sumo',
 		online: 'live',
 		title: 'SUMO ARÉNA',
