@@ -3779,4 +3779,83 @@ export const PUZZLE_GAMES: Game[] = [
 			ctx.stroke();
 		},
 	},
+	{
+		id: 'vez',
+		online: 'live',
+		title: 'VĚŽ Z KOSTEK',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jedna věž, skutečná fyzika a kostky, které se nesmí zřítit.',
+		description:
+			'Online hra pro 2 až 4 hráče, dělaná na mobil. Střídáte se v pokládání kostek různých tvarů na jednu společnou věž se skutečnou fyzikou: posuneš prstem, otočíš, pustíš. V souboji ztrácí body ten, komu věž spadne, ve hře spolu stavíte co nejvyšší věž na tři životy. Fyzika vychází na všech telefonech stejně.',
+		genres: ['Jen online', 'Fyzika', '2–4 hráči'],
+		features: ['Skutečná fyzika', 'Souboj i spolupráce', '10 tvarů kostek', 'Na tahy, v klidu'],
+		en: {
+			tagline: 'One tower, real physics and blocks that must not fall.',
+			description:
+				'An online game for 2 to 4 players, made for phones. Take turns placing blocks of many shapes on one shared tower with real physics: drag, rotate, drop. In versus, whoever topples the tower loses points; in co-op you build the tallest tower you can on three lives. The physics comes out the same on every phone.',
+			genres: ['Online only', 'Physics', '2–4 players'],
+			features: ['Real physics', 'Versus and co-op', '10 block shapes', 'Turn based, relaxed'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/vez/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.vez',
+		cover(ctx, w, h, t) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, '#0a0727');
+			g.addColorStop(1, '#2d1650');
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w / 9, h / 8);
+			const cx = w / 2;
+			const base = h * 0.86;
+			// the cliff and the platform
+			ctx.fillStyle = '#3b2f6b';
+			ctx.beginPath();
+			ctx.moveTo(cx - s * 2.7, base);
+			ctx.lineTo(cx + s * 2.7, base);
+			ctx.lineTo(cx + s * 2, h);
+			ctx.lineTo(cx - s * 2.2, h);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = '#8b7cff';
+			ctx.fillRect(cx - s * 2.7, base - s * 0.12, s * 5.4, s * 0.12);
+			// the tower: x, y, width, height (in blocks), colour; the top one sways
+			const blocks: [number, number, number, number, string][] = [
+				[-1.5, 0, 3, 1, '#55f6ff'],
+				[-1.25, 1, 0.75, 2, '#ff4fd8'],
+				[0.5, 1, 0.75, 2, '#ffd166'],
+				[-2, 3, 4, 0.5, '#7dff9b'],
+				[-0.5, 3.5, 1, 1, '#ff4fd8'],
+			];
+			const sway = Math.sin(t * 1.6) * 0.06;
+			blocks.push([-1.4, 4.5, 2.8, 0.9, '#55f6ff']);
+			blocks.forEach(([x, y, bw, bh, c], i) => {
+				ctx.save();
+				ctx.translate(cx + (x + bw / 2) * s, base - s * 0.12 - (y + bh / 2) * s);
+				if (i === blocks.length - 1) ctx.rotate(sway);
+				ctx.fillStyle = '#07051a';
+				ctx.fillRect((-bw / 2) * s - 1.5, (-bh / 2) * s - 1.5, bw * s + 3, bh * s + 3);
+				ctx.fillStyle = c;
+				ctx.fillRect((-bw / 2) * s, (-bh / 2) * s, bw * s, bh * s);
+				ctx.fillStyle = 'rgba(255,255,255,0.35)';
+				ctx.fillRect((-bw / 2) * s + 3, (-bh / 2) * s + 3, bw * s - 6, Math.max(1.5, s * 0.07));
+				ctx.restore();
+			});
+			// the next block hovering above, with its drop guide
+			const hx = cx + Math.sin(t * 0.9) * s * 1.2;
+			const hy = base - s * 7.2;
+			ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+			ctx.setLineDash([4, 5]);
+			ctx.beginPath();
+			ctx.moveTo(hx, hy + s * 0.5);
+			ctx.lineTo(hx, base - s * 5.6);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.fillStyle = '#ffd166';
+			ctx.fillRect(hx - s, hy - s * 0.5, s * 2, s);
+		},
+	},
 ];

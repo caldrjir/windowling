@@ -398,6 +398,7 @@ for (const game of [
 	'panika',
 	'lano',
 	'basty',
+	'vez',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
@@ -477,6 +478,59 @@ test(
 		}
 		await expect.poll(() => state(bob.page, '.cols')).toEqual(await state(ann.page, '.cols'));
 		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
+test(
+	'vez online: players take turns, the tower comes out the same for both',
+	{ tag: '@vez' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		test.setTimeout(90_000);
+		const { ann, bob } = await liveStart(browser, 'vez');
+		await expect(ann.page.locator('#vzCv')).toBeVisible({ timeout: 10_000 });
+		for (let k = 0; k < 4; k++) {
+			// Exactly one player may drop; the other one's button is off.
+			let turn: Page | null = null;
+			await expect
+				.poll(
+					async () => {
+						const a = await ann.page.locator('#vzDrop').isEnabled();
+						const b = await bob.page.locator('#vzDrop').isEnabled();
+						turn = a && !b ? ann.page : b && !a ? bob.page : null;
+						return !!turn;
+					},
+					{ timeout: 15_000 },
+				)
+				.toBe(true);
+			const p = turn as unknown as Page;
+			// Drag the block a little, rotate it, drop it.
+			const box = await p.locator('#vzStage').boundingBox();
+			if (box) {
+				const stage = p.locator('#vzStage');
+				const y = box.y + box.height / 2;
+				const x = box.x + box.width / 2;
+				await stage.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
+				await stage.dispatchEvent('pointermove', {
+					pointerId: 1,
+					clientX: x + (k % 2 ? 8 : -8),
+					clientY: y,
+				});
+				await stage.dispatchEvent('pointerup', { pointerId: 1, clientX: x, clientY: y });
+			}
+			if (k === 2) await p.locator('#vzRotR').click();
+			await p.locator('#vzDrop').click();
+			await expect.poll(() => state(ann.page, '.np'), { timeout: 10_000 }).toBe(String(k + 1));
+			await expect.poll(() => state(bob.page, '.np'), { timeout: 10_000 }).toBe(String(k + 1));
+		}
+		expect(await ann.page.evaluate('Kit._test.inst._hash()')).toBe(
+			await bob.page.evaluate('Kit._test.inst._hash()'),
+		);
+		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect(await state(ann.page, '.desync')).toBe('false');
 		expect([...ann.errors, ...bob.errors]).toEqual([]);
 		await ann.close();
 		await bob.close();

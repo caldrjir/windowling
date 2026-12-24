@@ -734,6 +734,9 @@ const Kit = (() => {
   const liveMax = () => Math.min(8, (DEF.online && DEF.online.max) || 8);
   const players_ = () => (liveMin() === liveMax() ? `${liveMax()}` : `${liveMin()}–${liveMax()}`);
   const isLive = () => !!(ON.meta && ON.meta.kind === 'live');
+  // Spolupráce a jednotka skóre: pevně, nebo podle obtížnosti kola (online.coop / unit jako funkce diff).
+  const coopOf = d => (typeof DEF.online.coop === 'function' ? !!DEF.online.coop(d) : !!DEF.online.coop);
+  const unitOf = d => (typeof DEF.online.unit === 'function' ? DEF.online.unit(d) : DEF.online.unit);
   const onDiffs = () => DEF.diffs.filter(d => !DEF.online.diffs || DEF.online.diffs.includes(d.id));
   const serverNow = () => Date.now() + ON.offset;
   const firstSeat = () => (ON.round ? ON.round.n % 2 : 0);
@@ -779,7 +782,7 @@ const Kit = (() => {
 
   function onlineCard() {
     if (!DEF.online) return '';
-    const o = onStats(), turn = DEF.online.kind === 'turn', live = DEF.online.kind === 'live', coop = live && DEF.online.coop;
+    const o = onStats(), turn = DEF.online.kind === 'turn', live = DEF.online.kind === 'live', coop = live && DEF.online.coop === true;
     const big = turn ? L('Partie s živým soupeřem', 'Play a live opponent') : coop ? L('Hrajete spolu', 'Play together') : live ? L('Živá hra pro více hráčů', 'Live multiplayer') : L('Závod na stejném zadání', 'Race on the same puzzle');
     const note = turn ? L('Pošli kód kamarádovi, nebo se přidej k otevřené hře.', 'Send a code to a friend or join an open game.') : live ? L(`${players_()} ${liveMax() <= 4 && liveMin() === liveMax() ? 'hráči' : 'hráčů'} naráz. Pošli kód kamarádům, nebo se přidej k otevřené hře.`, `${players_()} players at once. Send a code to friends or join an open game.`) : L('Až 8 hráčů, stejné zadání, kdo dřív vyřeší, vyhrává.', 'Up to 8 players on the same puzzle; first to solve wins.');
     return card('k-online' + (DEF.onlineOnly ? ' k-wide' : ''), `
@@ -1044,7 +1047,7 @@ const Kit = (() => {
     const ids = Object.keys(r.results).sort();
     ON.liveN = ON.acts.length;
     return {
-      live: true, me: ON.me, startAt: r.startAt, seed: r.seed, coop: !!DEF.online.coop,
+      live: true, me: ON.me, startAt: r.startAt, seed: r.seed, coop: coopOf(r.diff),
       players: ids.map(id => ({ id, nick: names[id] || '?' })),
       acts: ON.acts.slice(),
       now: () => serverNow() - r.startAt,
@@ -1134,8 +1137,8 @@ const Kit = (() => {
     const r = ON.round, names = Object.fromEntries(ON.players.map(p => [p.id, p.nick]));
     if (isLive()) {
       const order = Object.entries(r.results).sort(([, a], [, b]) => liveScore(b) - liveScore(a));
-      const unit = DEF.online.unit || L('b.', 'pts');
-      if (DEF.online.coop) {
+      const unit = unitOf(r.diff) || L('b.', 'pts');
+      if (coopOf(r.diff)) {
         const team = Math.max(0, ...Object.values(r.results).map(liveScore));
         return `<p class="k-team"><span>${L('Tým', 'Team')}</span><b>${fmtNum(team)}</b><small>${unit}</small></p><ol class="k-stand coop">${order.map(([id, x]) => `<li class="${id === ON.me ? 'me' : ''}"><b>${esc(names[id] || '?')}</b><span>${x.time != null ? icon('check', 'tiny') : '…'}</span></li>`).join('')}</ol>`;
       }
@@ -1167,11 +1170,11 @@ const Kit = (() => {
     const o = onStats(); o.races++;
     const first = Object.entries(res).filter(([, x]) => x.ok).sort(([, a], [, b]) => a.time - b.time)[0];
     const many = Object.keys(res).length > 1, top = Math.max(0, ...Object.values(res).map(liveScore));
-    const won = isLive() ? (DEF.online.coop ? !!mine.ok && top > 0 : many && top > 0 && liveScore(mine) === top) : first && first[0] === ON.me && many;
+    const won = isLive() ? (coopOf(r.diff) ? !!mine.ok && top > 0 : many && top > 0 && liveScore(mine) === top) : first && first[0] === ON.me && many;
     if (won) { o.raceWins++; lbSet('online:wins', o.raceWins); SAVE.xp += 25; META.shards += 10; saveMeta(); }
     persist(); shardsUi();
     if (mine.time == null) { timerOn = false; }
-    standingsModal(isLive() ? (DEF.online.coop ? (won ? L('Výborně, týme!', 'Well done, team!') : L('Konec hry', 'Game over')) : won ? L('Vítězství!', 'You won!') : L('Konec hry', 'Game over')) : won ? L('Vítězství!', 'You won!') : mine.ok ? L('Závod skončil', 'Race over') : L('Konec závodu', 'Race over'), won ? `+25 XP · +10 ${icon('gem', 'tiny')}` : '');
+    standingsModal(isLive() ? (coopOf(r.diff) ? (won ? L('Výborně, týme!', 'Well done, team!') : L('Konec hry', 'Game over')) : won ? L('Vítězství!', 'You won!') : L('Konec hry', 'Game over')) : won ? L('Vítězství!', 'You won!') : mine.ok ? L('Závod skončil', 'Race over') : L('Konec závodu', 'Race over'), won ? `+25 XP · +10 ${icon('gem', 'tiny')}` : '');
     if (won) { SOUND.win(); burst(innerWidth / 2, innerHeight / 3, 90); }
   }
 

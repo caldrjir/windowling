@@ -312,6 +312,11 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     Clients (`static/games/puzzle-kit/live.js`) run the game as a pure function of the log
     (`init` + `apply(state, act)`), time-based rules use `act.at`, so everybody sees the same state;
     each player reports their own score, and co-op games (`online.coop`) report the team score.
+    `online.coop` and `online.unit` may be functions of the round's diff when a game has both a versus
+    and a co-op mode (Věž z kostek). Věž z kostek is turn based on this log: a drop act runs a
+    deterministic rigid-body simulation (`static/games/vez/physics.js`: only + - * / and `Math.sqrt`,
+    no trigonometry, fixed iteration order) to rest, and carries a hash of the state it was sent from,
+    so a client whose tower diverged notices it.
   - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej, Barevná bitva, Tankový souboj, Obrana jádra, Panika na lodi, Dva na laně, Bašty): the same room created with `fast: true`
     (4000 acts per player, 16000 per round) and `max` players. An act is an input,
     `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
