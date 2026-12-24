@@ -2911,6 +2911,108 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'kresli',
+		online: 'live',
+		title: 'KRESLI A HÁDEJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jeden kreslí, ostatní hádají.',
+		description:
+			'Kreslicí hra jen online pro 2 až 8 hráčů, dělaná na mobil. Kreslíř si vybere jedno ze tří slov a kreslí ho prstem, ostatní píšou tipy. Kdo uhodne dřív, má víc bodů, a kreslíř dostane polovinu bodů každého, kdo uhodl. Při tipu o písmeno vedle hra napoví „skoro!“ a časem odkrývá písmena. Na konci galerie všech obrázků.',
+		genres: ['Jen online', 'Kreslení', '2–8 hráčů'],
+		features: [
+			'2–8 hráčů naráz',
+			'Téměř 400 českých slov',
+			'3 obtížnosti slov',
+			'Galerie obrázků na konci',
+		],
+		en: {
+			tagline: 'One draws, the others guess.',
+			description:
+				'An online-only drawing game for 2 to 8 players, made for phones. The drawer picks one of three words and draws it with a finger while the others type guesses. Guess sooner to score more; the drawer gets half the points of everybody who guessed. A guess one letter off gets a “so close!”, letters are revealed as time runs out, and a gallery of all drawings ends the game.',
+			genres: ['Online only', 'Drawing', '2–8 players'],
+			features: [
+				'2–8 players at once',
+				'Almost 400 words',
+				'3 word difficulties',
+				'A gallery of drawings at the end',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/kresli/index.html',
+		colors: ['#ff8a2b', '#3fa7f5', '#ff6fb5'],
+		statsKey: 'gamecenter.stats.kresli',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ff8a2b', '#3fa7f5', '#ff6fb5'], 53);
+			// a sheet of paper where a little house and a sun draw themselves, over and over
+			const s = Math.min(w * 0.5, h * 0.72);
+			const x0 = w / 2 - s / 2;
+			const y0 = h * 0.12;
+			ctx.save();
+			ctx.translate(x0 + s / 2, y0 + s / 2);
+			ctx.rotate(-0.04);
+			ctx.fillStyle = '#fffaf0';
+			ctx.beginPath();
+			ctx.roundRect(-s / 2, -s / 2, s, s, s * 0.07);
+			ctx.fill();
+			ctx.restore();
+			const strokes: { c: string; w: number; p: number[] }[] = [
+				{
+					c: '#1f1d2b',
+					w: 0.035,
+					p: [0.2, 0.8, 0.2, 0.5, 0.42, 0.3, 0.64, 0.5, 0.64, 0.8, 0.2, 0.8],
+				},
+				{ c: '#e8434f', w: 0.035, p: [0.36, 0.8, 0.36, 0.62, 0.48, 0.62, 0.48, 0.8] },
+				{ c: '#ff8a2b', w: 0.04, p: [0.8, 0.14, 0.88, 0.22, 0.8, 0.3, 0.72, 0.22, 0.8, 0.14] },
+				{ c: '#3cb44b', w: 0.035, p: [0.08, 0.9, 0.35, 0.86, 0.65, 0.92, 0.92, 0.87] },
+			];
+			const cycle = (t * 0.22) % 1;
+			let left = Math.min(1, cycle * 1.4) * strokes.length;
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			for (const st of strokes) {
+				if (left <= 0) break;
+				const part = Math.min(1, left);
+				left -= 1;
+				const n = st.p.length / 2 - 1;
+				const upto = part * n;
+				ctx.strokeStyle = st.c;
+				ctx.lineWidth = st.w * s;
+				ctx.beginPath();
+				ctx.moveTo(x0 + (st.p[0] ?? 0) * s, y0 + (st.p[1] ?? 0) * s);
+				for (let i = 1; i <= Math.ceil(upto); i++) {
+					const f = Math.min(1, upto - (i - 1));
+					const ax = st.p[i * 2 - 2] ?? 0;
+					const ay = st.p[i * 2 - 1] ?? 0;
+					const bx = st.p[i * 2] ?? 0;
+					const by = st.p[i * 2 + 1] ?? 0;
+					ctx.lineTo(x0 + (ax + (bx - ax) * f) * s, y0 + (ay + (by - ay) * f) * s);
+				}
+				ctx.stroke();
+			}
+			// guesses pop up beside the sheet
+			const bubbles = ['?', 'dům!', '✓'];
+			ctx.font = `700 ${Math.round(s * 0.1)}px Unbounded, sans-serif`;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			bubbles.forEach((b, i) => {
+				const a = Math.min(1, Math.max(0, (cycle - 0.25 - i * 0.18) * 6));
+				if (a <= 0) return;
+				const bx = i === 1 ? x0 - s * 0.12 : x0 + s * 1.1;
+				const by = y0 + s * (0.25 + i * 0.28);
+				ctx.globalAlpha = a;
+				ctx.fillStyle = i === 2 ? '#3dd68c' : 'rgba(255,255,255,0.14)';
+				ctx.beginPath();
+				ctx.roundRect(bx - s * 0.16, by - s * 0.08, s * 0.32, s * 0.16, s * 0.08);
+				ctx.fill();
+				ctx.fillStyle = i === 2 ? '#07051a' : '#fff';
+				ctx.fillText(b, bx, by + 1);
+				ctx.globalAlpha = 1;
+			});
+		},
+	},
+	{
 		id: 'soucty',
 		online: 'live',
 		title: 'SOUČTY',

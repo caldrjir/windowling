@@ -398,6 +398,7 @@ for (const game of [
 	'panika',
 	'lano',
 	'basty',
+	'kresli',
 	'minigolf',
 	'kuchyne',
 	'vez',
@@ -447,6 +448,72 @@ test(
 		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
 		await expect(ann.page.locator('#kModal .k-stand li').first()).toContainText('Ann');
 		await expect(ann.page.locator('#kNextRound')).toBeVisible();
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
+test(
+	'kresli online: the drawer picks and draws, a correct guess scores for both',
+	{ tag: '@kresli' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		test.setTimeout(180_000);
+		const { ann, bob } = await liveStart(browser, 'kresli');
+		type Phase = { t: number; drawer: boolean; pick: number | null; end: number | null };
+		const phase = (page: Page) =>
+			page.evaluate('Kit._test.inst && Kit._test.inst._phase()') as Promise<Phase | null>;
+		let drawn = -1;
+		let checked = false;
+		while (!(await result(ann.page).isVisible())) {
+			for (const [me, other] of [
+				[ann, bob],
+				[bob, ann],
+			] as const) {
+				const p = await phase(me.page);
+				if (!p || !p.drawer || p.end != null) continue;
+				if (p.pick == null) {
+					await me.page.locator('.kr-pick').first().click();
+					continue;
+				}
+				if (drawn !== p.t) {
+					// A finger stroke across the sheet reaches the other phone.
+					drawn = p.t;
+					const box = await me.page.locator('#krLive').boundingBox();
+					if (!box) continue;
+					await me.page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+					await me.page.mouse.down();
+					for (let i = 1; i <= 12; i++)
+						await me.page.mouse.move(
+							box.x + box.width * (0.2 + i * 0.05),
+							box.y + box.height * (0.3 + (i % 3) * 0.1),
+						);
+					await me.page.mouse.up();
+					await expect
+						.poll(() => other.page.evaluate('Kit._test.inst._state().ink.length'))
+						.toBeGreaterThan(0);
+					continue;
+				}
+				const word = (await me.page.evaluate('Kit._test.inst._word()')) as string | null;
+				if (!word) continue;
+				const input = other.page.locator('#krIn');
+				if (!checked) {
+					checked = true;
+					await input.fill('nesmysl');
+					await input.press('Enter');
+					await expect(me.page.locator('.kr-feed p').last()).toContainText('nesmysl');
+				}
+				await input.fill(word.toUpperCase());
+				await input.press('Enter');
+				await expect(other.page.locator('.kr-reveal')).toBeVisible();
+			}
+			await ann.page.waitForTimeout(200);
+		}
+		await expect(result(bob.page)).toBeVisible();
+		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect(Number(await state(ann.page, '.gallery.length'))).toBe(6);
+		await expect(ann.page.locator('.kr-gallery canvas')).toHaveCount(6);
 		expect([...ann.errors, ...bob.errors]).toEqual([]);
 		await ann.close();
 		await bob.close();
