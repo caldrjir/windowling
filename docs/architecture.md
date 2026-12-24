@@ -317,6 +317,11 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     point, so a resent duplicate is dropped and a lost one leaves a straight line); it creates its room
     with `fast: true` for the higher act limits. Guesses are acts too, with diacritics escaped to fit the
     act alphabet.
+    `online.coop` and `online.unit` may be functions of the round's diff when a game has both a versus
+    and a co-op mode (Věž z kostek). Věž z kostek is turn based on this log: a drop act runs a
+    deterministic rigid-body simulation (`static/games/vez/physics.js`: only + - * / and `Math.sqrt`,
+    no trigonometry, fixed iteration order) to rest, and carries a hash of the state it was sent from,
+    so a client whose tower diverged notices it.
   - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej, Barevná bitva, Tankový souboj, Obrana jádra, Panika na lodi, Dva na laně, Bašty, Minigolf, Bláznivá kuchyně): the same room created with `fast: true`
     (4000 acts per player, 16000 per round) and `max` players. An act is an input,
     `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
