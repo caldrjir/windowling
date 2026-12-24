@@ -10,7 +10,7 @@ const KitTouch = (() => {
   const off = [];
   const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); off.push(() => el.removeEventListener(ev, fn, opt)); };
 
-  // Plovoucí páčka: kde se prst dotkne (v zóně), tam vznikne střed. → { a: 0..63, m: 0..3 }
+  // Plovoucí páčka: kde se prst dotkne (v zóně), tam vznikne střed. → { a: 0..63 (s fine: 0..255), m: 0..3 }
   function stick(el, opts = {}) {
     prep(el);
     const R = opts.radius || 56, zone = opts.zone || (() => true);
@@ -31,9 +31,9 @@ const KitTouch = (() => {
       const r = el.getBoundingClientRect(), dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy, d = Math.hypot(dx, dy);
       const k = Math.min(1, d / R);
       knob.style.transform = `translate(${(dx / (d || 1)) * k * R}px, ${(dy / (d || 1)) * k * R}px)`;
-      emit(Math.round(angle(dx, dy) / 16) & 63, d < R * 0.2 ? 0 : k < 0.55 ? 1 : k < 0.85 ? 2 : 3);
+      emit(opts.fine ? Math.round(angle(dx, dy) / 4) & 255 : Math.round(angle(dx, dy) / 16) & 63, d < R * 0.2 ? 0 : k < 0.55 ? 1 : k < 0.85 ? 2 : 3);
     });
-    const up = e => { if (e.pointerId !== id) return; id = null; base.hidden = true; emit(0, 0); };
+    const up = e => { if (e.pointerId !== id) return; id = null; base.hidden = true; emit(0, 0); opts.onUp && opts.onUp(e.type === 'pointerup'); };
     on(el, 'pointerup', up); on(el, 'pointercancel', up);
   }
 

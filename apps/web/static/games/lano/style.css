@@ -1,0 +1,11 @@
+/* DVA NA LANĚ */
+.ln-art { width: 130px; filter: drop-shadow(0 0 14px #ff5a2a55); }
+.ln-wall { border-radius: 16px; }
+.ln-tip { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+.ln-hud { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.ln-hud b { color: #fff; font-family: Unbounded, sans-serif; font-size: 15px; }
+.ln-hearts { display: flex; gap: 5px; }
+.ln-hearts i { width: 16px; height: 16px; background: #ffffff1f; clip-path: path('M8 15 1.5 8.5A4 4 0 0 1 8 3a4 4 0 0 1 6.5 5.5Z'); }
+.ln-hearts i.on { background: #ff4f6d; }
+.ln-hot { color: #ffb347; font-weight: 700; animation: ln-blink .5s infinite alternate; }
+@keyframes ln-blink { to { opacity: .45; } }

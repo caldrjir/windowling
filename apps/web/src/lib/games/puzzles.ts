@@ -3144,6 +3144,221 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'lano',
+		online: 'live',
+		title: 'DVA NA LANĚ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Dva lezci na laně utíkají před lávou.',
+		description:
+			'Kooperativní akční hra jen online pro dva. Jste lezci svázaní lanem a skáčete prakem z chytu na chyt, zatímco zespodu stoupá láva. Lano vás podrží, když parťák mine, ale taky nedovolí skočit moc daleko. Domlouvejte se, lezte střídavě a dostaňte se spolu na vrchol.',
+		genres: ['Jen online', 'Spolupráce', '2 hráči'],
+		features: ['Hrajete spolu', 'Skoky prakem', 'Lano jako kyvadlo', 'Stoupající láva'],
+		en: {
+			tagline: 'Two climbers on a rope outrun the lava.',
+			description:
+				'A cooperative online-only action game for two. You are climbers tied with a rope, slingshotting from hold to hold while lava rises below. The rope catches you when your partner misses, but it also stops you jumping too far. Talk, take turns and reach the summit together.',
+			genres: ['Online only', 'Co-op', '2 players'],
+			features: ['Play together', 'Slingshot jumps', 'A rope that swings', 'Rising lava'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/lano/index.html',
+		colors: ['#ff5a2a', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.lano',
+		cover(ctx, w, h, t) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, '#120c2e');
+			g.addColorStop(1, '#2a0f24');
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const holds: [number, number][] = [
+				[0.3, 0.68],
+				[0.62, 0.48],
+				[0.4, 0.3],
+				[0.7, 0.16],
+			];
+			ctx.fillStyle = '#6e64c8';
+			for (const [x, y] of holds) {
+				ctx.beginPath();
+				ctx.ellipse(w * x, h * y, m * 0.05, m * 0.032, 0, 0, TAU);
+				ctx.fill();
+			}
+			const swing = Math.sin(t * 1.6) * 0.08;
+			const ax = w * 0.62;
+			const ay = h * 0.44;
+			const bx = w * (0.4 + swing);
+			const by = h * (0.62 - Math.abs(swing) * 0.3);
+			ctx.strokeStyle = '#e8e2ff';
+			ctx.lineWidth = Math.max(1.5, m * 0.012);
+			ctx.beginPath();
+			ctx.moveTo(ax, ay);
+			ctx.lineTo(bx, by);
+			ctx.stroke();
+			for (const [x, y, c] of [
+				[ax, ay, '#ff4fd8'],
+				[bx, by, '#55f6ff'],
+			] as [number, number, string][]) {
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, m * 0.055, 0, TAU);
+				ctx.fill();
+			}
+			const ly = h * (0.86 - 0.03 * Math.sin(t));
+			const lg = ctx.createLinearGradient(0, ly, 0, h);
+			lg.addColorStop(0, '#ffb347');
+			lg.addColorStop(0.3, '#ff5a2a');
+			lg.addColorStop(1, '#7a1020');
+			ctx.fillStyle = lg;
+			ctx.beginPath();
+			ctx.moveTo(0, h);
+			for (let x = 0; x <= w; x += w / 12)
+				ctx.lineTo(x, ly + Math.sin(x * 0.05 + t * 2) * m * 0.015);
+			ctx.lineTo(w, h);
+			ctx.closePath();
+			ctx.fill();
+		},
+	},
+	{
+		id: 'panika',
+		online: 'live',
+		title: 'PANIKA NA LODI',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Křičte na sebe, ať loď doletí.',
+		description:
+			'Kooperativní hra jen online pro 2 až 4 hráče, nejlíp v jedné místnosti. Každý má na mobilu jiný ovládací panel vesmírné lodi s bláznivými názvy, ale úkoly mu chodí většinou pro panely ostatních. Křičte, přepínejte, otáčejte a při asteroidu držte všichni naráz PANIKU. 8 úrovní, každá rychlejší.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý má jiný panel',
+			'Asteroidy a červí díry',
+			'8 úrovní, sdílené body',
+		],
+		en: {
+			tagline: 'Shout at each other to get the ship home.',
+			description:
+				'A cooperative online-only game for 2 to 4 players, best in one room. Every phone shows a different spaceship control panel with crazy names, but the orders mostly belong to the others. Shout, flip, turn, and when an asteroid hits, everyone holds PANIC at once. 8 levels, each faster.',
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different panel each',
+				'Asteroids and wormholes',
+				'8 levels, shared score',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/panika/index.html',
+		colors: ['#ff4f6d', '#ffd166', '#55f6ff'],
+		statsKey: 'gamecenter.stats.panika',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0b0820';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const alarm = Math.sin(t * 4) > 0;
+			ctx.fillStyle = alarm ? 'rgba(255,79,109,0.18)' : 'rgba(255,79,109,0.06)';
+			ctx.fillRect(0, 0, w, h);
+			const x0 = w / 2 - m * 0.38;
+			const y0 = h / 2 - m * 0.3;
+			ctx.fillStyle = '#140f3a';
+			ctx.fillRect(x0, y0, m * 0.76, m * 0.6);
+			// toggle
+			ctx.fillStyle = Math.sin(t * 1.3) > 0 ? '#7dff9b' : '#2a2160';
+			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.06, m * 0.28, m * 0.12);
+			// dial
+			ctx.fillStyle = '#3b3190';
+			ctx.beginPath();
+			ctx.arc(x0 + m * 0.56, y0 + m * 0.13, m * 0.09, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#ff7a3d';
+			ctx.lineWidth = Math.max(2, m * 0.02);
+			ctx.beginPath();
+			ctx.moveTo(x0 + m * 0.56, y0 + m * 0.13);
+			ctx.lineTo(x0 + m * 0.56 + Math.cos(t) * m * 0.08, y0 + m * 0.13 + Math.sin(t) * m * 0.08);
+			ctx.stroke();
+			// slider
+			for (let i = 0; i < 5; i++) {
+				ctx.fillStyle = i === Math.floor((t * 1.5) % 5) ? '#ffd166' : '#2a2160';
+				ctx.fillRect(x0 + m * (0.05 + i * 0.135), y0 + m * 0.28, m * 0.12, m * 0.1);
+			}
+			// panic button
+			ctx.fillStyle = alarm ? '#ff6b7f' : '#d42a4a';
+			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.44, m * 0.66, m * 0.11);
+		},
+	},
+	{
+		id: 'jadro',
+		online: 'live',
+		title: 'OBRANA JÁDRA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Spolu ubraňte jádro před 10 vlnami.',
+		description:
+			'Kooperativní akční hra jen online pro 2 až 4 hráče. Každý točí štítem kolem společného jádra: bílé střely chytí kdokoli, barevné jen štít té barvy a bombu jen dva štíty naráz. Od 6. vlny se barvy prohodí, takže se musíte domlouvat. Přežijte 10 vln.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Štít pod prstem',
+			'Barevné střely a bomby',
+			'10 vln, sdílené body',
+		],
+		en: {
+			tagline: 'Defend the core together for 10 waves.',
+			description:
+				'A cooperative online-only action game for 2 to 4 players. Everyone spins a shield around a shared core: white shots can be caught by anyone, coloured ones only by the shield of that colour, and bombs need two shields at once. From wave 6 the colours swap, so talk to each other. Survive 10 waves.',
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'Shield under your finger',
+				'Coloured shots and bombs',
+				'10 waves, shared score',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/jadro/index.html',
+		colors: ['#ffd166', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.jadro',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0b0820';
+			ctx.fillRect(0, 0, w, h);
+			const cx = w / 2;
+			const cy = h / 2;
+			const m = Math.min(w, h);
+			const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, m * 0.16);
+			g.addColorStop(0, '#fff2c4');
+			g.addColorStop(0.45, '#ffd166');
+			g.addColorStop(1, 'rgba(255,209,102,0)');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(cx, cy, m * 0.16, 0, TAU);
+			ctx.fill();
+			const R = m * 0.27;
+			ctx.lineCap = 'round';
+			ctx.lineWidth = Math.max(3, m * 0.035);
+			const shields: [string, number][] = [
+				['#55f6ff', t * 0.9],
+				['#ff4fd8', -t * 0.7 + 2.5],
+			];
+			for (const [c, a] of shields) {
+				ctx.strokeStyle = c;
+				ctx.beginPath();
+				ctx.arc(cx, cy, R, a - 0.5, a + 0.5);
+				ctx.stroke();
+			}
+			for (let i = 0; i < 6; i++) {
+				const a = i * 1.7 + 0.3;
+				const r = m * (0.48 - ((t * 0.25 + i / 6) % 1) * 0.2);
+				ctx.fillStyle = i % 3 === 0 ? '#55f6ff' : i % 3 === 1 ? '#ff4fd8' : '#fff';
+				ctx.beginPath();
+				ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, m * 0.018, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
 		id: 'souboj',
 		online: 'live',
 		title: 'TANKOVÝ SOUBOJ',
