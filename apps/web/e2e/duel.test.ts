@@ -396,6 +396,7 @@ for (const game of [
 	'souboj',
 	'jadro',
 	'panika',
+	'lano',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
@@ -547,6 +548,18 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
 			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
 			await w.dispatchEvent('pointerup', { pointerId: 1, clientX: x + 60, clientY: y + 40 });
+		},
+	],
+	[
+		'lano',
+		'both climbers jump with the slingshot',
+		async (p, b) => {
+			const w = p.locator('.ka-wrap');
+			const x = b.x + b.width / 2;
+			const y = b.y + b.height / 2;
+			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
+			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: x + 20, clientY: y + 70 });
+			await w.dispatchEvent('pointerup', { pointerId: 1, clientX: x + 20, clientY: y + 70 });
 		},
 	],
 	[
