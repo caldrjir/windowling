@@ -1,8 +1,10 @@
 /* TANKOVÝ SOUBOJ */
 .tk-art { width: 140px; filter: drop-shadow(0 0 12px #55f6ff44); }
 .tk-field { border-radius: 14px; }
-.tk-help { display: flex; justify-content: space-between; gap: 12px; width: 100%; color: var(--muted); font-size: 12.5px; }
-.tk-help span { display: flex; align-items: center; gap: 6px; }
-.tk-help i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
-.tk-help .tk-l { color: #55f6ff; } .tk-help .tk-r { color: #ff5f7e; }
+
 .kt-stick.tk-aim i { --a: #ff5f7e; }
+.tk-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: calc(100vw - 32px); max-width: 520px; }
+.tk-pad { position: relative; height: 112px; border-radius: 22px; display: grid; place-items: end center; padding-bottom: 8px; font-size: 11.5px; color: var(--muted); touch-action: none;
+  background: radial-gradient(circle at 50% 45%, #ffffff12, #ffffff05 60%); box-shadow: inset 0 0 0 1.5px #55f6ff40; }
+.tk-pad.r { box-shadow: inset 0 0 0 1.5px #ff5f7e55; }
+.tk-pad span { pointer-events: none; }
