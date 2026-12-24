@@ -57,7 +57,7 @@ const Jadro = (() => {
     S.wt++;
     if (S.phase === 1) {
       if (S.wt >= WAVE_T) { S.phase = 2; S.wt = 0; }
-      else if (--S.next <= 0) { spawn(S, t); S.next = Math.max(8, Math.trunc((Math.max(12, 48 - 3 * S.wave) * 3) / (live + 1))); }
+      else if (--S.next <= 0) { spawn(S, t); S.next = Math.max(8, Math.trunc((Math.max(12, 48 - 3 * S.wave) * 4) / (live + 2))); }
     } else if (S.phase === 2) {
       let any = 0; for (let i = 0; i < POOL; i++) any |= S.sl[i];
       if (S.wt >= GAP && !any) {
