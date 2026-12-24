@@ -1,7 +1,7 @@
 'use strict';
 // ── TANKOVÝ SOUBOJ · Windowling, jen online, 2–4 hráči ──────────────────────
-// Malé tanky v bludišti viděném shora. Levý palec řídí jízdu, pravý míří a dokud ho držíš,
-// tank střílí. Střely se odrážejí od zdí (i zpátky na tebe). Koho střela trefí, v kole končí;
+// Malé tanky v bludišti viděném shora. Levý palec řídí jízdu, pravý míří (ukazuje se dráha
+// střely i s odrazy) a když ho pustíš, tank vystřelí. Střely se odrážejí od zdí (i zpátky na tebe). Koho střela trefí, v kole končí;
 // poslední tank bere bod, každé kolo má nové bludiště. Vyhrává, kdo má první 5 bodů.
 // Simulace KitAction: jen celá čísla. Bludiště je mřížka dlaždic 6 × 6 bodů (zeď / volno),
 // buňka bludiště = 3 volné dlaždice + 1 dlaždice zdi. Poloha v 1/256 bodu.
@@ -12,7 +12,7 @@ const Souboj = (() => {
   const SPEED = 150, BSPEED = 3 * U + 128, BLIFE = 170, COOL = 16, PER = 3, OWN_GRACE = 8;
   const DIFFS = [{ id: 'normal', name: L('Do 5 bodů', 'First to 5') }];
   const generate = seed => ({ seed });
-  const NEUTRAL = { ma: 0, mm: 0, aa: 0, f: 0 };
+  const NEUTRAL = { ma: 0, mm: 0, aa: 0, k: 0 };
 
   // ── Bludiště: náhodné prohledávání do hloubky + pár proražených zdí navíc (smyčky) ──
   function maze(S) {
@@ -57,7 +57,7 @@ const Souboj = (() => {
   function init(ctx) {
     const n = ctx.players.length, B = n * PER;
     const S = { n, wall: new Uint8Array(TW * TH), x: new Int32Array(n), y: new Int32Array(n), a: new Int32Array(n), aim: new Int32Array(n), alive: new Uint8Array(n),
-      in: new Uint8Array(n).fill(1), cool: new Int32Array(n), pts: new Int32Array(n), dieAt: new Int32Array(n).fill(-1), killer: new Int8Array(n).fill(-1),
+      in: new Uint8Array(n).fill(1), lastK: new Int32Array(n), want: new Uint8Array(n), cool: new Int32Array(n), pts: new Int32Array(n), dieAt: new Int32Array(n).fill(-1), killer: new Int8Array(n).fill(-1),
       bx: new Int32Array(B), by: new Int32Array(B), bvx: new Int32Array(B), bvy: new Int32Array(B), bl: new Int32Array(B), bo: new Int8Array(B).fill(-1),
       round: 0, phase: 0, t0: 0, rt: 0, winner: -1, over: -1, rs: ctx.seed | 0, shots: 0 };
     spawn(S);
@@ -76,7 +76,7 @@ const Souboj = (() => {
   function step(S, inp, t) {
     if (S.over >= 0) return;
     for (let p = 0; p < S.n; p++) if (inp[p] === null && S.in[p]) { S.in[p] = 0; if (S.alive[p]) { S.alive[p] = 0; S.dieAt[p] = t; } }
-    if (S.phase === 0) { if (++S.t0 >= COUNT) { S.phase = 1; S.t0 = 0; } }
+    if (S.phase === 0) { for (let p = 0; p < S.n; p++) if (inp[p]) S.lastK[p] = inp[p].k; if (++S.t0 >= COUNT) { S.phase = 1; S.t0 = 0; } }
     else if (S.phase === 2) {
       if (++S.t0 < PAUSE) return;
       const best = Math.max(...S.pts), live = S.in.reduce((a, b) => a + b, 0);
@@ -87,18 +87,21 @@ const Souboj = (() => {
     for (let p = 0; p < S.n; p++) {
       if (!S.alive[p]) continue;
       const v = inp[p] || NEUTRAL;
-      S.aim[p] = (v.aa * 16) & 1023;
+      S.aim[p] = (v.aa * 4) & 1023;
+      // výstřel: nový stisk (čítač); když se věž ještě nabíjí, vystřelí hned po nabití
+      if (v.k !== S.lastK[p]) { S.lastK[p] = v.k; S.want[p] = 1; }
       if (v.mm) {
         const want = (v.ma * 16) & 1023, sp = Math.trunc((SPEED * [0, 5, 8, 10][v.mm]) / 10);
         // tělo se k jízdě natáčí rychle, ale ne skokem
         const diff = ((want - S.a[p] + 1536) & 1023) - 512;
-        S.a[p] = (S.a[p] + F.clamp(diff, -48, 48)) & 1023;
+        S.a[p] = (S.a[p] + F.clamp(diff, -96, 96)) & 1023;
         const mx = Math.trunc((F.icos(want) * sp) / 4096), my = Math.trunc((F.isin(want) * sp) / 4096);
         if (!hitsWall(S, S.x[p] + mx, S.y[p], TR)) S.x[p] += mx;
         if (!hitsWall(S, S.x[p], S.y[p] + my, TR)) S.y[p] += my;
       }
       if (S.cool[p] > 0) S.cool[p]--;
-      if (v.f && S.phase === 1 && S.cool[p] === 0) {
+      if (S.want[p] && S.phase === 1 && S.cool[p] === 0) {
+        S.want[p] = 0;
         let slot = -1, mine = 0;
         for (let b = 0; b < S.bl.length; b++) { if (S.bl[b] > 0 && S.bo[b] === p) mine++; else if (S.bl[b] <= 0 && slot < 0 && b >= p * PER && b < p * PER + PER) slot = b; }
         if (mine < PER && slot >= 0) {
@@ -149,18 +152,19 @@ const Souboj = (() => {
   const endTick = S => (S.over >= 0 ? S.over : null);
   const spec = {
     init, step, endTick, neutral: NEUTRAL,
-    encode: v => `${v.ma}.${v.mm}.${v.aa}.${v.f}`,
-    decode: s => { const m = /^(\d{1,2})\.([0-3])\.(\d{1,2})\.([01])$/.exec(s); if (!m || +m[1] > 63 || +m[3] > 63) return undefined; return { ma: +m[1], mm: +m[2], aa: +m[3], f: +m[4] }; },
+    encode: v => `${v.ma}.${v.mm}.${v.aa}.${v.k}`,
+    decode: s => { const m = /^(\d{1,2})\.([0-3])\.(\d{1,3})\.(\d{1,4})$/.exec(s); if (!m || +m[1] > 63 || +m[3] > 255) return undefined; return { ma: +m[1], mm: +m[2], aa: +m[3], k: +m[4] }; },
   };
 
   // ── Kreslení ──
   function create(el, P, saved, api, opts) {
     const net = opts.net;
     if (!net) { el.innerHTML = `<p class="k-muted">${L('Hraje se jen online.', 'Online only.')}</p>`; return { getState: () => null }; }
-    const st = KitAction.stage(el, WW / U, WH / U, { reserve: 175 });
+    const st = KitAction.stage(el, WW / U, WH / U, { reserve: 300 });
     const cols = net.players.map(p => KitLive.colorOf(net, p.id));
     st.cv.classList.add('tk-field');
-    st.foot.innerHTML = `<div class="tk-help"><span><i class="tk-l"></i>${L('levý palec: jízda', 'left thumb: drive')}</span><span><i class="tk-r"></i>${L('pravý palec: míř a střílej', 'right thumb: aim & fire')}</span></div>`;
+    st.foot.innerHTML = `<div class="tk-pads"><div class="tk-pad l"><span>${L('jízda', 'drive')}</span></div><div class="tk-pad r"><span>${L('miř a pusť = výstřel', 'aim, let go = fire')}</span></div></div>`;
+    let aimLocal = -1;
     let maze_ = null, mazeKey = '', hudKey = '', lastShots = 0, lastDead = '', buzzed = false;
     const me = () => (game ? game.me : -1);
     function drawMaze(S) {
@@ -200,7 +204,7 @@ const Souboj = (() => {
     }
     const game = KitAction.run({
       net, ...spec,
-      clone: S => ({ ...S, wall: S.wall.slice(), x: S.x.slice(), y: S.y.slice(), a: S.a.slice(), aim: S.aim.slice(), alive: S.alive.slice(), in: S.in.slice(), cool: S.cool.slice(), pts: S.pts.slice(), dieAt: S.dieAt.slice(), killer: S.killer.slice(), bx: S.bx.slice(), by: S.by.slice(), bvx: S.bvx.slice(), bvy: S.bvy.slice(), bl: S.bl.slice(), bo: S.bo.slice() }),
+      clone: S => ({ ...S, wall: S.wall.slice(), x: S.x.slice(), y: S.y.slice(), a: S.a.slice(), aim: S.aim.slice(), alive: S.alive.slice(), in: S.in.slice(), lastK: S.lastK.slice(), want: S.want.slice(), cool: S.cool.slice(), pts: S.pts.slice(), dieAt: S.dieAt.slice(), killer: S.killer.slice(), bx: S.bx.slice(), by: S.by.slice(), bvx: S.bvx.slice(), bvy: S.bvy.slice(), bl: S.bl.slice(), bo: S.bo.slice() }),
       render(prev, S, alpha, Tk, syncing) {
         const g = st.ctx, k = st.scale / U;
         st.sync.hidden = !syncing; st.sync.textContent = L('Dohání se hra…', 'Catching up…');
@@ -208,6 +212,19 @@ const Souboj = (() => {
         if (mk !== mazeKey) { mazeKey = mk; drawMaze(S); }
         g.drawImage(maze_, 0, 0);
         const lerp = (a, b) => a + (b - a) * alpha;
+        // zaměřovač: dráha střely i s odrazy (jen můj tank, počítá se místně)
+        const m0 = me();
+        if (m0 >= 0 && S.alive[m0] && S.phase < 2) {
+          const ang = aimLocal >= 0 ? aimLocal : S.aim[m0], cx = F.icos(ang), sy = F.isin(ang), off = TR + BR + U;
+          let bx = S.x[m0] + Math.trunc((cx * off) / 4096), by = S.y[m0] + Math.trunc((sy * off) / 4096), vx = Math.trunc((cx * BSPEED) / 4096), vy = Math.trunc((sy * BSPEED) / 4096);
+          g.fillStyle = cols[m0]; g.globalAlpha = aimLocal >= 0 ? 0.95 : 0.35;
+          for (let i = 0; i < 70 && !wallAt(S, bx, by); i++) {
+            const nx = bx + vx; if (wallAt(S, nx, by)) vx = -vx; else bx = nx;
+            const ny = by + vy; if (wallAt(S, bx, ny)) vy = -vy; else by = ny;
+            if (i % 2 === 0) { g.beginPath(); g.arc(bx * k, by * k, (1 - i / 90) * 1.3 * st.dpr * (aimLocal >= 0 ? 1.4 : 1), 0, Math.PI * 2); g.fill(); }
+          }
+          g.globalAlpha = 1;
+        }
         // střely
         for (let b = 0; b < S.bl.length; b++) {
           if (S.bl[b] <= 0) continue;
@@ -253,22 +270,30 @@ const Souboj = (() => {
         api.solved({ score: mine, title: mine && mine === best ? L('Velitel bludiště!', 'Maze commander!') : L('Konec souboje', 'Battle over') });
       },
     });
-    // ovládání: dvě plovoucí páčky, levá půlka jízda, pravá míření + palba
+    // ovládání: dvě plovoucí páčky (podložky pod bludištěm, nebo půlky bludiště).
+    // Levá jízda; pravá míří (zaměřovač ukazuje dráhu i s odrazy) a po puštění vystřelí.
     const inp = { ...NEUTRAL };
     const push = () => game.setInput({ ...inp });
     const half = e => { const r = st.wrap.getBoundingClientRect(); return e.clientX - r.left < r.width / 2; };
-    KitTouch.stick(st.wrap, { radius: 46, zone: e => half(e), onChange: v => { inp.ma = v.a; inp.mm = v.m; push(); } });
-    KitTouch.stick(st.wrap, { radius: 46, zone: e => !half(e), onChange: v => { if (v.m) { inp.aa = v.a; inp.f = 1; } else inp.f = 0; push(); } });
-    const sticks = st.wrap.querySelectorAll('.kt-stick'); if (sticks[1]) sticks[1].classList.add('tk-aim');
+    const drive = v => { inp.ma = v.a; inp.mm = v.m; push(); };
+    const aimTo = v => { if (!v.m) return; inp.aa = v.a; aimLocal = (v.a * 4) & 1023; push(); };
+    const fire = ok => { aimLocal = -1; if (!ok) return; const S = game.state; inp.k = (Math.max(inp.k, game.me >= 0 ? S.lastK[game.me] : 0) + 1) % 10000; push(); api.sound('place'); };
+    const [padL, padR] = st.foot.querySelectorAll('.tk-pad');
+    KitTouch.stick(padL, { radius: 46, onChange: drive });
+    KitTouch.stick(padR, { radius: 46, fine: true, onChange: aimTo, onUp: fire });
+    KitTouch.stick(st.wrap, { radius: 46, zone: e => half(e), onChange: drive });
+    KitTouch.stick(st.wrap, { radius: 46, zone: e => !half(e), fine: true, onChange: aimTo, onUp: fire });
+    for (const s of [...padR.querySelectorAll('.kt-stick'), ...[...st.wrap.querySelectorAll('.kt-stick')].slice(1)]) s.classList.add('tk-aim');
     // klávesnice: WASD jízda, šipky míření a palba
     const keys = new Set();
     const onKey = e => {
+      if (e.key === ' ' || e.key === 'Enter') { if (e.type === 'keydown' && !e.repeat) fire(true); e.preventDefault(); return; }
       const k = { w: 'u', a: 'l', s: 'd', d: 'r', ArrowUp: 'U', ArrowLeft: 'L', ArrowDown: 'D', ArrowRight: 'R' }[e.key]; if (!k) return;
       if (e.type === 'keydown') keys.add(k); else keys.delete(k);
       const mx = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), my = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
       const ax = (keys.has('R') ? 1 : 0) - (keys.has('L') ? 1 : 0), ay = (keys.has('D') ? 1 : 0) - (keys.has('U') ? 1 : 0);
       inp.mm = mx || my ? 3 : 0; if (mx || my) inp.ma = Math.round(KitTouch.angle(mx, my) / 16) & 63;
-      inp.f = ax || ay ? 1 : 0; if (ax || ay) inp.aa = Math.round(KitTouch.angle(ax, ay) / 16) & 63;
+      if (ax || ay) inp.aa = Math.round(KitTouch.angle(ax, ay) / 4) & 255;
       push(); e.preventDefault();
     };
     addEventListener('keydown', onKey); addEventListener('keyup', onKey);
@@ -284,7 +309,7 @@ const Souboj = (() => {
     el.innerHTML = `<svg class="tk-art" viewBox="0 0 120 120"><rect width="120" height="120" rx="14" fill="#0e0b2a"/><path d="M8 8H112V112H8ZM40 8V50M8 76H50V112M80 30V90H112M60 40H80" stroke="#55f6ff" stroke-width="5" fill="none" stroke-linecap="square"/><g transform="translate(26 30)"><rect x="-9" y="-8" width="18" height="16" fill="#ff4fd8"/><rect x="0" y="-2" width="14" height="4" fill="#fff"/></g><g transform="translate(95 102) rotate(200)"><rect x="-9" y="-8" width="18" height="16" fill="#ffd166"/><rect x="0" y="-2" width="14" height="4" fill="#fff"/></g><circle cx="58" cy="64" r="3" fill="#fff"/><path d="M38 32L58 64L68 52" stroke="#ff4fd8" stroke-dasharray="3 4" fill="none"/></svg>`;
   }
   const _hash = S => ({ pts: Array.from(S.pts), round: S.round, over: S.over, x: Array.from(S.x), y: Array.from(S.y), alive: Array.from(S.alive), b: Array.from(S.bx).concat(Array.from(S.by), Array.from(S.bl)) });
-  return { DIFFS, generate, create, art, _spec: spec, _hash, _maze: maze, _dims: { TW, TH }, _inputs: r => `${Math.floor(r() * 64)}.${Math.floor(r() * 4)}.${Math.floor(r() * 64)}.${r() < 0.5 ? 1 : 0}` };
+  return { DIFFS, generate, create, art, _spec: spec, _hash, _maze: maze, _dims: { TW, TH }, _inputs: r => `${Math.floor(r() * 64)}.${Math.floor(r() * 4)}.${Math.floor(r() * 256)}.${Math.floor(r() * 10000)}` };
 })();
 
 if (typeof window !== 'undefined' && !window.__KIT_TEST__) Kit.game({
@@ -293,13 +318,13 @@ if (typeof window !== 'undefined' && !window.__KIT_TEST__) Kit.game({
   diffs: Souboj.DIFFS, generate: Souboj.generate, create: Souboj.create, art: Souboj.art,
   online: { kind: 'live', min: 2, max: 4, fast: true, unit: Kit.L('bodů', 'points') },
   rules: Kit.L(`<p>Tankový souboj se hraje jen online, ve 2 až 4 hráčích. Mobil drž oběma rukama.</p>
-    <ul><li><b>Levý palec</b> kdekoli v levé půlce: páčka na jízdu.</li>
-    <li><b>Pravý palec</b> v pravé půlce: kam táhneš, tam míří věž, a dokud palec držíš, tank střílí.</li>
+    <ul><li><b>Levý palec</b> na levé podložce pod bludištěm (nebo v levé půlce bludiště): páčka na jízdu.</li>
+    <li><b>Pravý palec</b> na pravé podložce: kam táhneš, tam míří věž a tečky ukazují dráhu střely i s odrazy. <b>Pustíš = výstřel.</b></li>
     <li>Střely se odrážejí od zdí, pozor, můžou se vrátit i na tebe. Naráz máš ve hře nejvýš 3.</li>
     <li>Koho střela trefí, v kole končí. Poslední tank bere bod, každé kolo je nové bludiště. Vyhrává, kdo má první 5 bodů.</li></ul>`,
     `<p>Tank battle is online only, for 2 to 4 players. Hold the phone with both hands.</p>
-    <ul><li><b>Left thumb</b> anywhere on the left half: a stick to drive.</li>
-    <li><b>Right thumb</b> on the right half: drag to aim the turret; the tank fires while you hold it.</li>
+    <ul><li><b>Left thumb</b> on the left pad below the maze (or the maze's left half): a stick to drive.</li>
+    <li><b>Right thumb</b> on the right pad: drag to aim the turret; dots show the shot's path with bounces. <b>Let go to fire.</b></li>
     <li>Shots bounce off walls, and they can come back at you. You have at most 3 in play.</li>
     <li>A hit tank is out for the round. The last tank scores a point, each round has a new maze. First to 5 wins.</li></ul>`),
 });

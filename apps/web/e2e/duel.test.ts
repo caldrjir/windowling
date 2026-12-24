@@ -385,7 +385,18 @@ async function liveStart(browser: Browser, game: string, diff?: string) {
 const state = (page: Page, expr: string) =>
 	page.evaluate(`JSON.stringify(Kit._test.inst._state()${expr})`);
 
-for (const game of ['postreh', 'soucty', 'paprsky', 'stopy', 'sumo', 'hokej', 'barvy', 'souboj']) {
+for (const game of [
+	'postreh',
+	'soucty',
+	'paprsky',
+	'stopy',
+	'sumo',
+	'hokej',
+	'barvy',
+	'souboj',
+	'jadro',
+	'panika',
+]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
@@ -539,6 +550,35 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 		},
 	],
 	[
+		'panika',
+		'both flip the controls on their own panels',
+		async (p) => {
+			for (const b of await p.locator('.pn-grid button').all()) {
+				await b.dispatchEvent('pointerdown', { pointerId: 1 });
+				await p.waitForTimeout(80);
+			}
+		},
+	],
+	[
+		'jadro',
+		'both turn their shields around the core',
+		async (p, b) => {
+			const c = p.locator('.ka-canvas');
+			const x = b.x + b.width / 2;
+			const y = b.y + b.width / 2;
+			await c.dispatchEvent('pointerdown', { pointerId: 1, clientX: x + 60, clientY: y });
+			for (let i = 1; i <= 4; i++) {
+				await c.dispatchEvent('pointermove', {
+					pointerId: 1,
+					clientX: x + 60 - i * 15,
+					clientY: y + i * 15,
+				});
+				await p.waitForTimeout(90);
+			}
+			await c.dispatchEvent('pointerup', { pointerId: 1 });
+		},
+	],
+	[
 		'souboj',
 		'both drive with the left thumb and fire with the right one',
 		async (p, b) => {
@@ -597,8 +637,10 @@ for (const [game, what, play] of ACTION) {
 		async ({ browser }, info) => {
 			test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
 			const { ann, bob } = await liveStart(browser, game);
-			await expect(ann.page.locator('.ka-canvas')).toBeVisible({ timeout: 10_000 });
-			const box = await ann.page.locator('.ka-wrap').boundingBox();
+			await expect(ann.page.locator('.ka-canvas, .pn-grid').first()).toBeVisible({
+				timeout: 10_000,
+			});
+			const box = await ann.page.locator('.ka-wrap, .pn-grid').first().boundingBox();
 			if (!box) throw new Error('no board');
 			// after the round countdown
 			await ann.page.waitForTimeout(2700);
