@@ -398,7 +398,10 @@ for (const game of [
 	'panika',
 	'lano',
 	'basty',
+	'kresli',
 	'minigolf',
+	'kuchyne',
+	'vez',
 	'saboter',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
@@ -453,6 +456,72 @@ test(
 );
 
 test(
+	'kresli online: the drawer picks and draws, a correct guess scores for both',
+	{ tag: '@kresli' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		test.setTimeout(180_000);
+		const { ann, bob } = await liveStart(browser, 'kresli');
+		type Phase = { t: number; drawer: boolean; pick: number | null; end: number | null };
+		const phase = (page: Page) =>
+			page.evaluate('Kit._test.inst && Kit._test.inst._phase()') as Promise<Phase | null>;
+		let drawn = -1;
+		let checked = false;
+		while (!(await result(ann.page).isVisible())) {
+			for (const [me, other] of [
+				[ann, bob],
+				[bob, ann],
+			] as const) {
+				const p = await phase(me.page);
+				if (!p || !p.drawer || p.end != null) continue;
+				if (p.pick == null) {
+					await me.page.locator('.kr-pick').first().click();
+					continue;
+				}
+				if (drawn !== p.t) {
+					// A finger stroke across the sheet reaches the other phone.
+					drawn = p.t;
+					const box = await me.page.locator('#krLive').boundingBox();
+					if (!box) continue;
+					await me.page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+					await me.page.mouse.down();
+					for (let i = 1; i <= 12; i++)
+						await me.page.mouse.move(
+							box.x + box.width * (0.2 + i * 0.05),
+							box.y + box.height * (0.3 + (i % 3) * 0.1),
+						);
+					await me.page.mouse.up();
+					await expect
+						.poll(() => other.page.evaluate('Kit._test.inst._state().ink.length'))
+						.toBeGreaterThan(0);
+					continue;
+				}
+				const word = (await me.page.evaluate('Kit._test.inst._word()')) as string | null;
+				if (!word) continue;
+				const input = other.page.locator('#krIn');
+				if (!checked) {
+					checked = true;
+					await input.fill('nesmysl');
+					await input.press('Enter');
+					await expect(me.page.locator('.kr-feed p').last()).toContainText('nesmysl');
+				}
+				await input.fill(word.toUpperCase());
+				await input.press('Enter');
+				await expect(other.page.locator('.kr-reveal')).toBeVisible();
+			}
+			await ann.page.waitForTimeout(200);
+		}
+		await expect(result(bob.page)).toBeVisible();
+		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect(Number(await state(ann.page, '.gallery.length'))).toBe(6);
+		await expect(ann.page.locator('.kr-gallery canvas')).toHaveCount(6);
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
+test(
 	'soucty online: one shared board, a contested path goes to whoever was first',
 	{ tag: '@soucty' },
 	async ({ browser }, info) => {
@@ -479,6 +548,59 @@ test(
 		}
 		await expect.poll(() => state(bob.page, '.cols')).toEqual(await state(ann.page, '.cols'));
 		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect([...ann.errors, ...bob.errors]).toEqual([]);
+		await ann.close();
+		await bob.close();
+	},
+);
+
+test(
+	'vez online: players take turns, the tower comes out the same for both',
+	{ tag: '@vez' },
+	async ({ browser }, info) => {
+		test.skip(info.project.name !== 'desktop-chromium', 'one run is enough for the server');
+		test.setTimeout(90_000);
+		const { ann, bob } = await liveStart(browser, 'vez');
+		await expect(ann.page.locator('#vzCv')).toBeVisible({ timeout: 10_000 });
+		for (let k = 0; k < 4; k++) {
+			// Exactly one player may drop; the other one's button is off.
+			let turn: Page | null = null;
+			await expect
+				.poll(
+					async () => {
+						const a = await ann.page.locator('#vzDrop').isEnabled();
+						const b = await bob.page.locator('#vzDrop').isEnabled();
+						turn = a && !b ? ann.page : b && !a ? bob.page : null;
+						return !!turn;
+					},
+					{ timeout: 15_000 },
+				)
+				.toBe(true);
+			const p = turn as unknown as Page;
+			// Drag the block a little, rotate it, drop it.
+			const box = await p.locator('#vzStage').boundingBox();
+			if (box) {
+				const stage = p.locator('#vzStage');
+				const y = box.y + box.height / 2;
+				const x = box.x + box.width / 2;
+				await stage.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
+				await stage.dispatchEvent('pointermove', {
+					pointerId: 1,
+					clientX: x + (k % 2 ? 8 : -8),
+					clientY: y,
+				});
+				await stage.dispatchEvent('pointerup', { pointerId: 1, clientX: x, clientY: y });
+			}
+			if (k === 2) await p.locator('#vzRotR').click();
+			await p.locator('#vzDrop').click();
+			await expect.poll(() => state(ann.page, '.np'), { timeout: 10_000 }).toBe(String(k + 1));
+			await expect.poll(() => state(bob.page, '.np'), { timeout: 10_000 }).toBe(String(k + 1));
+		}
+		expect(await ann.page.evaluate('Kit._test.inst._hash()')).toBe(
+			await bob.page.evaluate('Kit._test.inst._hash()'),
+		);
+		expect(await state(ann.page, '.score')).toEqual(await state(bob.page, '.score'));
+		expect(await state(ann.page, '.desync')).toBe('false');
 		expect([...ann.errors, ...bob.errors]).toEqual([]);
 		await ann.close();
 		await bob.close();
@@ -557,6 +679,38 @@ const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
 			await build.click();
 			await build.click();
 			await expect(p.locator('.bs-pop')).toBeHidden();
+		},
+	],
+	[
+		'kuchyne',
+		'each taps a crate and drags the item down to a teammate',
+		async (p) => {
+			// the shift starts after a short intro
+			await p.waitForFunction('Kit._test.inst._state().ph === 1', null, { timeout: 10_000 });
+			const S = (await p.evaluate(
+				'(() => { const S = Kit._test.inst._state(), z = Kit._test.inst._view(); return { z, g: Array.from(S.ct.slice(z * 12, z * 12 + 12)).map((c) => String.fromCharCode(c)).join(""), n: S.n }; })()',
+			)) as { z: number; g: string; n: number };
+			const crate = [...S.g].findIndex((ch) => ch >= '0' && ch <= '7');
+			const c = p.locator('.ka-canvas');
+			const at = (await p.evaluate(`Kit._test.inst._cellAt(${crate})`)) as { x: number; y: number };
+			await c.dispatchEvent('pointerdown', { pointerId: 1, clientX: at.x, clientY: at.y });
+			await c.dispatchEvent('pointerup', { pointerId: 1, clientX: at.x, clientY: at.y });
+			await p.waitForTimeout(300);
+			const other = (S.z + 1) % S.n;
+			const to = (await p.evaluate(`Kit._test.inst._portalAt(${other})`)) as {
+				x: number;
+				y: number;
+			};
+			await c.dispatchEvent('pointerdown', { pointerId: 2, clientX: at.x, clientY: at.y });
+			for (let i = 1; i <= 4; i++) {
+				await c.dispatchEvent('pointermove', {
+					pointerId: 2,
+					clientX: at.x + ((to.x - at.x) * i) / 4,
+					clientY: at.y + ((to.y - at.y) * i) / 4,
+				});
+				await p.waitForTimeout(60);
+			}
+			await c.dispatchEvent('pointerup', { pointerId: 2, clientX: to.x, clientY: to.y });
 		},
 	],
 	[

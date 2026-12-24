@@ -2911,6 +2911,108 @@ export const PUZZLE_GAMES: Game[] = [
 		},
 	},
 	{
+		id: 'kresli',
+		online: 'live',
+		title: 'KRESLI A HÁDEJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jeden kreslí, ostatní hádají.',
+		description:
+			'Kreslicí hra jen online pro 2 až 8 hráčů, dělaná na mobil. Kreslíř si vybere jedno ze tří slov a kreslí ho prstem, ostatní píšou tipy. Kdo uhodne dřív, má víc bodů, a kreslíř dostane polovinu bodů každého, kdo uhodl. Při tipu o písmeno vedle hra napoví „skoro!“ a časem odkrývá písmena. Na konci galerie všech obrázků.',
+		genres: ['Jen online', 'Kreslení', '2–8 hráčů'],
+		features: [
+			'2–8 hráčů naráz',
+			'Téměř 400 českých slov',
+			'3 obtížnosti slov',
+			'Galerie obrázků na konci',
+		],
+		en: {
+			tagline: 'One draws, the others guess.',
+			description:
+				'An online-only drawing game for 2 to 8 players, made for phones. The drawer picks one of three words and draws it with a finger while the others type guesses. Guess sooner to score more; the drawer gets half the points of everybody who guessed. A guess one letter off gets a “so close!”, letters are revealed as time runs out, and a gallery of all drawings ends the game.',
+			genres: ['Online only', 'Drawing', '2–8 players'],
+			features: [
+				'2–8 players at once',
+				'Almost 400 words',
+				'3 word difficulties',
+				'A gallery of drawings at the end',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/kresli/index.html',
+		colors: ['#ff8a2b', '#3fa7f5', '#ff6fb5'],
+		statsKey: 'gamecenter.stats.kresli',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ff8a2b', '#3fa7f5', '#ff6fb5'], 53);
+			// a sheet of paper where a little house and a sun draw themselves, over and over
+			const s = Math.min(w * 0.5, h * 0.72);
+			const x0 = w / 2 - s / 2;
+			const y0 = h * 0.12;
+			ctx.save();
+			ctx.translate(x0 + s / 2, y0 + s / 2);
+			ctx.rotate(-0.04);
+			ctx.fillStyle = '#fffaf0';
+			ctx.beginPath();
+			ctx.roundRect(-s / 2, -s / 2, s, s, s * 0.07);
+			ctx.fill();
+			ctx.restore();
+			const strokes: { c: string; w: number; p: number[] }[] = [
+				{
+					c: '#1f1d2b',
+					w: 0.035,
+					p: [0.2, 0.8, 0.2, 0.5, 0.42, 0.3, 0.64, 0.5, 0.64, 0.8, 0.2, 0.8],
+				},
+				{ c: '#e8434f', w: 0.035, p: [0.36, 0.8, 0.36, 0.62, 0.48, 0.62, 0.48, 0.8] },
+				{ c: '#ff8a2b', w: 0.04, p: [0.8, 0.14, 0.88, 0.22, 0.8, 0.3, 0.72, 0.22, 0.8, 0.14] },
+				{ c: '#3cb44b', w: 0.035, p: [0.08, 0.9, 0.35, 0.86, 0.65, 0.92, 0.92, 0.87] },
+			];
+			const cycle = (t * 0.22) % 1;
+			let left = Math.min(1, cycle * 1.4) * strokes.length;
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			for (const st of strokes) {
+				if (left <= 0) break;
+				const part = Math.min(1, left);
+				left -= 1;
+				const n = st.p.length / 2 - 1;
+				const upto = part * n;
+				ctx.strokeStyle = st.c;
+				ctx.lineWidth = st.w * s;
+				ctx.beginPath();
+				ctx.moveTo(x0 + (st.p[0] ?? 0) * s, y0 + (st.p[1] ?? 0) * s);
+				for (let i = 1; i <= Math.ceil(upto); i++) {
+					const f = Math.min(1, upto - (i - 1));
+					const ax = st.p[i * 2 - 2] ?? 0;
+					const ay = st.p[i * 2 - 1] ?? 0;
+					const bx = st.p[i * 2] ?? 0;
+					const by = st.p[i * 2 + 1] ?? 0;
+					ctx.lineTo(x0 + (ax + (bx - ax) * f) * s, y0 + (ay + (by - ay) * f) * s);
+				}
+				ctx.stroke();
+			}
+			// guesses pop up beside the sheet
+			const bubbles = ['?', 'dům!', '✓'];
+			ctx.font = `700 ${Math.round(s * 0.1)}px Unbounded, sans-serif`;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			bubbles.forEach((b, i) => {
+				const a = Math.min(1, Math.max(0, (cycle - 0.25 - i * 0.18) * 6));
+				if (a <= 0) return;
+				const bx = i === 1 ? x0 - s * 0.12 : x0 + s * 1.1;
+				const by = y0 + s * (0.25 + i * 0.28);
+				ctx.globalAlpha = a;
+				ctx.fillStyle = i === 2 ? '#3dd68c' : 'rgba(255,255,255,0.14)';
+				ctx.beginPath();
+				ctx.roundRect(bx - s * 0.16, by - s * 0.08, s * 0.32, s * 0.16, s * 0.08);
+				ctx.fill();
+				ctx.fillStyle = i === 2 ? '#07051a' : '#fff';
+				ctx.fillText(b, bx, by + 1);
+				ctx.globalAlpha = 1;
+			});
+		},
+	},
+	{
 		id: 'soucty',
 		online: 'live',
 		title: 'SOUČTY',
@@ -3286,6 +3388,102 @@ export const PUZZLE_GAMES: Game[] = [
 			// panic button
 			ctx.fillStyle = alarm ? '#ff6b7f' : '#d42a4a';
 			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.44, m * 0.66, m * 0.11);
+		},
+	},
+	{
+		id: 'kuchyne',
+		online: 'live',
+		title: 'BLÁZNIVÁ KUCHYNĚ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Vařte spolu, každý na svém mobilu.',
+		description:
+			'Kooperativní hra jen online pro 2 až 4 hráče, dělaná na mobil. Vaříte v jedné kuchyni, ale každý má na displeji jinou její část: bedny se surovinami, prkénka, pánve, hrnec nebo výdejní okénko. Krájejte ťukáním, smažte, vařte a hotové věci si švihnutím prstem posílejte na mobil spoluhráče, než hosté odejdou hladoví. Tři směny s novými jídly, ve třetí si každých 40 s vyměníte místa.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý má jinou část kuchyně',
+			'Jídlo si posíláte švihem',
+			'3 směny, 7 jídel',
+		],
+		en: {
+			tagline: 'Cook together, each on your own phone.',
+			description:
+				"A cooperative online-only game for 2 to 4 players, made for phones. You cook in one kitchen, but every screen shows a different part of it: ingredient crates, boards, pans, the pot or the pass window. Tap to chop, fry, boil and flick finished food to a teammate's phone before the guests leave hungry. Three shifts with new dishes; in the third you swap places every 40 s.",
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different part of the kitchen each',
+				'Flick food to each other',
+				'3 shifts, 7 dishes',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/kuchyne/index.html',
+		colors: ['#ffd166', '#ff9f43', '#7dff9b'],
+		statsKey: 'gamecenter.stats.kuchyne',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#100a24';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const pw = m * 0.34;
+			const ph = m * 0.6;
+			const y0 = h / 2 - ph / 2;
+			const lx = w / 2 - pw * 1.25;
+			const rx = w / 2 + pw * 0.25;
+			const phones: [number, string][] = [
+				[lx, '#55f6ff'],
+				[rx, '#ff4fd8'],
+			];
+			for (const [x, color] of phones) {
+				ctx.fillStyle = '#1d1438';
+				ctx.fillRect(x, y0, pw, ph);
+				ctx.strokeStyle = color;
+				ctx.lineWidth = Math.max(2, m * 0.012);
+				ctx.strokeRect(x, y0, pw, ph);
+			}
+			// a pan on the left phone, a plate on the right one
+			ctx.fillStyle = '#15131f';
+			ctx.beginPath();
+			ctx.arc(lx + pw / 2, y0 + ph * 0.3, pw * 0.3, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#f2f0ff';
+			ctx.beginPath();
+			ctx.ellipse(rx + pw / 2, y0 + ph * 0.7, pw * 0.36, pw * 0.2, 0, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#e09a47';
+			ctx.beginPath();
+			ctx.ellipse(rx + pw / 2, y0 + ph * 0.68, pw * 0.22, pw * 0.1, 0, Math.PI, 0);
+			ctx.fill();
+			// the patty flies from the pan to the plate and back again
+			const k = (t * 0.45) % 1;
+			const sx = lx + pw / 2;
+			const sy = y0 + ph * 0.3;
+			const ex = rx + pw / 2;
+			const ey = y0 + ph * 0.66;
+			const x = sx + (ex - sx) * k;
+			const y = sy + (ey - sy) * k - Math.sin(k * Math.PI) * ph * 0.45;
+			ctx.fillStyle = '#6b3a1e';
+			ctx.beginPath();
+			ctx.ellipse(x, y, pw * 0.2, pw * 0.08, k * 6, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#ffd166';
+			for (let i = 1; i < 6; i++) {
+				const q = k - i * 0.04;
+				if (q < 0) break;
+				ctx.globalAlpha = 0.5 - i * 0.08;
+				ctx.beginPath();
+				ctx.arc(
+					sx + (ex - sx) * q,
+					sy + (ey - sy) * q - Math.sin(q * Math.PI) * ph * 0.45,
+					m * 0.012,
+					0,
+					TAU,
+				);
+				ctx.fill();
+			}
+			ctx.globalAlpha = 1;
 		},
 	},
 	{
@@ -3890,6 +4088,85 @@ export const PUZZLE_GAMES: Game[] = [
 				ctx.arc(x, y, m * 0.026, 0, TAU);
 				ctx.fill();
 			}
+		},
+	},
+	{
+		id: 'vez',
+		online: 'live',
+		title: 'VĚŽ Z KOSTEK',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jedna věž, skutečná fyzika a kostky, které se nesmí zřítit.',
+		description:
+			'Online hra pro 2 až 4 hráče, dělaná na mobil. Střídáte se v pokládání kostek různých tvarů na jednu společnou věž se skutečnou fyzikou: posuneš prstem, otočíš, pustíš. V souboji ztrácí body ten, komu věž spadne, ve hře spolu stavíte co nejvyšší věž na tři životy. Fyzika vychází na všech telefonech stejně.',
+		genres: ['Jen online', 'Fyzika', '2–4 hráči'],
+		features: ['Skutečná fyzika', 'Souboj i spolupráce', '10 tvarů kostek', 'Na tahy, v klidu'],
+		en: {
+			tagline: 'One tower, real physics and blocks that must not fall.',
+			description:
+				'An online game for 2 to 4 players, made for phones. Take turns placing blocks of many shapes on one shared tower with real physics: drag, rotate, drop. In versus, whoever topples the tower loses points; in co-op you build the tallest tower you can on three lives. The physics comes out the same on every phone.',
+			genres: ['Online only', 'Physics', '2–4 players'],
+			features: ['Real physics', 'Versus and co-op', '10 block shapes', 'Turn based, relaxed'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/vez/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.vez',
+		cover(ctx, w, h, t) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, '#0a0727');
+			g.addColorStop(1, '#2d1650');
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w / 9, h / 8);
+			const cx = w / 2;
+			const base = h * 0.86;
+			// the cliff and the platform
+			ctx.fillStyle = '#3b2f6b';
+			ctx.beginPath();
+			ctx.moveTo(cx - s * 2.7, base);
+			ctx.lineTo(cx + s * 2.7, base);
+			ctx.lineTo(cx + s * 2, h);
+			ctx.lineTo(cx - s * 2.2, h);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = '#8b7cff';
+			ctx.fillRect(cx - s * 2.7, base - s * 0.12, s * 5.4, s * 0.12);
+			// the tower: x, y, width, height (in blocks), colour; the top one sways
+			const blocks: [number, number, number, number, string][] = [
+				[-1.5, 0, 3, 1, '#55f6ff'],
+				[-1.25, 1, 0.75, 2, '#ff4fd8'],
+				[0.5, 1, 0.75, 2, '#ffd166'],
+				[-2, 3, 4, 0.5, '#7dff9b'],
+				[-0.5, 3.5, 1, 1, '#ff4fd8'],
+			];
+			const sway = Math.sin(t * 1.6) * 0.06;
+			blocks.push([-1.4, 4.5, 2.8, 0.9, '#55f6ff']);
+			blocks.forEach(([x, y, bw, bh, c], i) => {
+				ctx.save();
+				ctx.translate(cx + (x + bw / 2) * s, base - s * 0.12 - (y + bh / 2) * s);
+				if (i === blocks.length - 1) ctx.rotate(sway);
+				ctx.fillStyle = '#07051a';
+				ctx.fillRect((-bw / 2) * s - 1.5, (-bh / 2) * s - 1.5, bw * s + 3, bh * s + 3);
+				ctx.fillStyle = c;
+				ctx.fillRect((-bw / 2) * s, (-bh / 2) * s, bw * s, bh * s);
+				ctx.fillStyle = 'rgba(255,255,255,0.35)';
+				ctx.fillRect((-bw / 2) * s + 3, (-bh / 2) * s + 3, bw * s - 6, Math.max(1.5, s * 0.07));
+				ctx.restore();
+			});
+			// the next block hovering above, with its drop guide
+			const hx = cx + Math.sin(t * 0.9) * s * 1.2;
+			const hy = base - s * 7.2;
+			ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+			ctx.setLineDash([4, 5]);
+			ctx.beginPath();
+			ctx.moveTo(hx, hy + s * 0.5);
+			ctx.lineTo(hx, base - s * 5.6);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.fillStyle = '#ffd166';
+			ctx.fillRect(hx - s, hy - s * 0.5, s * 2, s);
 		},
 	},
 	{
