@@ -398,6 +398,7 @@ for (const game of [
 	'panika',
 	'lano',
 	'basty',
+	'minigolf',
 	'vez',
 ]) {
 	test(`${game} is online only and opens on phones`, { tag: `@${game}` }, async ({ page }) => {
@@ -581,6 +582,18 @@ test(
 // Action games: inputs stream through the room; each phone's state must equal a clean replay of the log.
 type Box = { x: number; y: number; width: number; height: number };
 const ACTION: [string, string, (p: Page, b: Box) => Promise<void>][] = [
+	[
+		'minigolf',
+		'both pull back and putt',
+		async (p, b) => {
+			const w = p.locator('.ka-wrap');
+			const x = b.x + b.width / 2;
+			const y = b.y + b.height / 2;
+			await w.dispatchEvent('pointerdown', { pointerId: 1, clientX: x, clientY: y });
+			await w.dispatchEvent('pointermove', { pointerId: 1, clientX: x + 10, clientY: y + 60 });
+			await w.dispatchEvent('pointerup', { pointerId: 1, clientX: x + 10, clientY: y + 60 });
+		},
+	],
 	[
 		'basty',
 		'each builds a tower with two taps',
