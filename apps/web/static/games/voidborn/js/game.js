@@ -7,7 +7,8 @@ const G = {
   grid: new SpatialGrid(72), maxR: 30, shake: 0, flash: 0, hurtFlash: 0, timeScale: 1,
 };
 const _q = [], _q2 = [];
-const MAX_PARTICLES = 1000;
+// Strop jisker: každá je samostatný příkaz canvasu (záznam výkonu: jiskry byly většina příkazů snímku).
+const MAX_PARTICLES = 600;
 // Srdce, magnety a bomby na mapě nezůstávají navždy a nehromadí se: v pozdní hře zaplnily celou mapu.
 const PICKUP_LIFE = 75, PICKUP_CAP = { heart: 12, magnet: 6, bomb: 6 };
 
@@ -27,12 +28,13 @@ const shardMul = () => G.sector.shards * (1 + G.od * 0.2) * G.st.greed * Math.ma
 // 10 % základu, je to čitelné a nic se nerozjede. Zkrácení nabíjení se naopak násobí z aktuální
 // hodnoty (−8 % z toho, co zbývá): sčítané slevy by se zrychlovaly a narazily na dno. Pancíř je
 // také procento z aktuálního zranění (armorFactor), takže drží hodnotu proti sílícím nepřátelům.
-function calcStats(pilot, forge, passives, mut) {
+function calcStats(pilot, forge, passives, mut, ach = SAVE.achievements) {
   const b = {
     maxHp: 0, regen: 0, armor: 0, speed: 0, might: 0, area: 0, dur: 0, projSpd: 0, amount: 0, magnet: 0, luck: 0, growth: 0,
     greed: 0, crit: 0, critDmg: 0, revives: 0, rerolls: 0, skips: 0, dashMax: 0, shield: 0, startLvl: 0, cards: 0, wSlots: 0,
     pSlots: 0, chestItems: 0, reviveFull: 0, evoLvl: 0, dashDmg: 0,
     dashCd: 0, heartHeal: 0, bounty: 0, kit: 0, bossDmg: 0, execute: 0, ocStart: 0, mutMax: 0, gravWave: 0, voidWill: 0,
+    ocMax: 0, echo: 0, startEvo: 0, hard: 0, bans: 0, preLvl: 0,
   };
   let cd = 1;
   const add = (m, mult = 1) => {
@@ -45,6 +47,8 @@ function calcStats(pilot, forge, passives, mut) {
   for (const f of FORGE) { const l = forge[f.id] || 0; if (l) add(f.mod, l); }
   for (const id in passives) add(PASSIVES[id].mod, passives[id]);
   for (const id in mut) add(MUTATIONS[id].mod, mut[id]);
+  // trvalé bonusy splněných úspěchů (Síň slávy)
+  for (const a of ACHIEVEMENTS) if (a.perk && ach[a.id]) add(a.perk);
   return {
     maxHp: Math.max(20, 100 + b.maxHp), regen: b.regen, armor: b.armor, speed: 205 * (1 + b.speed), might: 1 + b.might,
     area: 1 + b.area, cdMul: Math.max(0.2, cd), dur: 1 + b.dur, projSpd: 1 + b.projSpd, amount: b.amount,
@@ -53,7 +57,9 @@ function calcStats(pilot, forge, passives, mut) {
     shieldCd: shieldCd(b.shield), startLvl: b.startLvl, cards: b.cards, wSlots: BASE_SLOTS + b.wSlots, pSlots: BASE_SLOTS + b.pSlots,
     chestItems: b.chestItems, reviveFull: b.reviveFull > 0, evoLvl: 8 - Math.min(1, b.evoLvl), dashDmg: b.dashDmg,
     dashCd: 2.6 * Math.max(0.4, 1 - b.dashCd), heartHeal: 30 + b.heartHeal, bounty: 1 + b.bounty, kit: b.kit, bossDmg: 1 + b.bossDmg,
-    execute: Math.min(0.3, b.execute), ocStart: Math.min(OC_MAX, b.ocStart), mutMax: MUT_MAX + b.mutMax, gravWave: b.gravWave > 0, voidWill: Math.min(0.75, b.voidWill),
+    execute: Math.min(0.3, b.execute), ocStart: Math.min(OC_MAX + b.ocMax, b.ocStart), mutMax: MUT_MAX + b.mutMax, gravWave: b.gravWave > 0, voidWill: Math.min(0.75, b.voidWill),
+    ocMax: OC_MAX + b.ocMax, echo: Math.min(0.5, b.echo), startEvo: b.startEvo > 0,
+    hard: Math.min(2, b.hard), bans: Math.min(6, b.bans), preLvl: Math.min(2, b.preLvl),
   };
 }
 
@@ -103,12 +109,12 @@ function newRun(pilotId, si, od) {
   Object.assign(G, {
     pilot, si, od, sector: SECTORS[si], time: 0, kills: 0, level: 1, xp: 0, xpNext: xpNeed(1), shards: 0,
     enemies: [], bullets: [], ebullets: [], pickups: [], effects: [], particles: [], texts: [],
-    weapons: [], passives: {}, mut: {}, st: null, boss: null, bossIdx: 0, warned: -1, nextBossT: BOSS_TIMES[0],
+    weapons: [], passives: {}, mut: {}, st: null, boss: null, bossIdx: 0, warned: -1, nextBossT: (SECTORS[si].bossTimes || BOSS_TIMES)[0],
     nextElite: 75, nextEvent: 50, spawnAcc: 0, uid: 0, dmgBy: {}, pendingLevels: 0, timeScale: 1,
     shake: 0, flash: 0, hurtFlash: 0, killTimes: [], noHit: 0, bossClean: true, newAch: [], endless: false,
-    victory: false, gemCount: 0, gemCombo: 0, lastGemT: -9, dyingT: 0, hitsTaken: 0, evolvedRun: [],
+    victory: false, pSlow: 0, pSlowN: 0, fireN: 0, shellN: 0, mineN: 0, mineCount: 0, gemCount: 0, gemCombo: 0, lastGemT: -9, dyingT: 0, hitsTaken: 0, evolvedRun: [],
     clearBonus: 0, choices: null, statTick: 0, ended: false, victoryT: 0, firstClear: false,
-    startWeapon: null, mergeT: 0, gravT: 40, nextMeteor: 7, monoType: null, nextMono: MONO_PERIOD, well: null, wellHurt: 0,
+    startWeapon: null, banned: new Set(), preloaded: [], mergeT: 0, gravT: 40, nextMeteor: 7, monoType: null, nextMono: MONO_PERIOD, well: null, wellHurt: 0,
   });
   G.p = { x: 0, y: 0, vx: 0, vy: 0, r: 12, face: -Math.PI / 2, hp: 100, inv: 2, dashT: 0, dvx: 0, dvy: 0, dashCharges: 1, dashRe: 0, tilt: 0, shieldOn: false, shieldT: 0, dashHit: null };
   computeStats();
@@ -117,25 +123,49 @@ function newRun(pilotId, si, od) {
   G.revives = G.st.revives;
   G.rerolls = 1 + G.st.rerolls;
   G.skips = 1 + G.st.skips;
+  // Výzbroj ze Zbrojnice: zbraně na závěsnících a vyřazené zbraně (jen koupené počty, odemčené zbraně).
+  const lo = runLoadout(G.st, pilot.weapon === 'random' ? null : pilot.weapon);
   // Startovní zbraň pilota se vyvine vždy, i bez doplňku-katalyzátoru (upgradePool).
-  G.startWeapon = pilot.weapon === 'random' ? pick(BASE_WEAPONS.filter(id => unlocked(WEAPONS[id]))) : pilot.weapon;
-  addWeapon(G.startWeapon, 1 + G.st.startLvl);
+  G.startWeapon = pilot.weapon === 'random' ? pick(BASE_WEAPONS.filter(id => unlocked(WEAPONS[id]) && !lo.pre.includes(id) && !lo.ban.includes(id))) : pilot.weapon;
+  // Mistrovské dílo „Zrozen z prázdnoty“: startovní zbraň začíná rovnou vyvinutá.
+  const evoId = WEAPONS[G.startWeapon].evo;
+  if (G.st.startEvo && evoId) {
+    addWeapon(evoId, 1);
+    const w = getWeapon(evoId); w.oc = G.st.ocStart; computeWeapon(w);
+  } else addWeapon(G.startWeapon, 1 + G.st.startLvl);
+  G.banned = new Set(lo.ban.filter(id => id !== G.startWeapon));
+  G.preloaded = lo.pre.filter(id => id !== G.startWeapon);
+  for (const id of G.preloaded) if (G.weapons.length < G.st.wSlots) addWeapon(id, 1 + G.st.preLvl);
   // Výbava z Kovárny: náhodný doplněk na první úrovni.
   if (G.st.kit) {
     const ids = Object.keys(PASSIVES).filter(id => unlocked(PASSIVES[id]) && !PASSIVES[id].rare);
     if (ids.length) applyChoice({ kind: 'passive', id: pick(ids), lvl: 1, isNew: true });
   }
   sectorStart();
+  Legends.reset();
   G.cam.x = 0; G.cam.y = 0;
   G.state = 'play';
+  PerfLog.begin();
+  G.perfLogged = PerfLog.on;
   SAVE.lastPilot = pilot.id; SAVE.lastSector = si; SAVE.lastOd = od;
+}
+
+/**
+ * Výzbroj pro běh z uložené volby: nejvýš tolik zbraní na palubě, kolik je koupených závěsníků,
+ * a nejvýš tolik vyřazených, kolik úrovní má Zbrojní plán. Jen odemčené základní zbraně, ne startovní.
+ */
+function runLoadout(st, startId) {
+  const lo = SAVE.loadout || {}, ok = id => BASE_WEAPONS.includes(id) && unlocked(WEAPONS[id]) && id !== startId;
+  const pre = [...new Set(lo.pre || [])].filter(ok).slice(0, st.hard);
+  const ban = [...new Set(lo.ban || [])].filter(id => ok(id) && !pre.includes(id)).slice(0, st.bans);
+  return { pre, ban };
 }
 
 // ── Pomocné dotazy ──────────────────────────────────────────────────────────
 function nearestEnemy(x, y, maxD) {
   let best = null, bd = maxD * maxD;
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || e.phased) continue;
     const d = d2(x, y, e.x, e.y);
     if (d < bd) { bd = d; best = e; }
   }
@@ -152,7 +182,7 @@ function enemiesNear(x, y, r) {
 function burst(x, y, color, n, spd = 220, size = 3, life = 0.6) {
   // v plné hordě méně jisker na výbuch, ať vykreslování stíhá
   const np = G.particles.length;
-  if (np > 400) n = Math.ceil(n * (np > 700 ? 0.3 : 0.6));
+  if (np > 200) n = Math.ceil(n * (np > 480 ? 0.12 : np > 340 ? 0.3 : 0.6));
   for (let i = 0; i < n && G.particles.length < MAX_PARTICLES; i++) {
     const a = Math.random() * TAU, s = spd * (0.25 + Math.random() * 0.75);
     G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.5 + Math.random() * 0.5), max: life, size: size * (0.6 + Math.random() * 0.8), color, drag: 3 });
@@ -167,20 +197,26 @@ function addShake(v) { if (SAVE.settings.shake) G.shake = Math.min(18, G.shake +
 
 // ── Poškození nepřátel ──────────────────────────────────────────────────────
 function hurtEnemy(e, dmg, src, kx = 0, ky = 0, quiet = false, forceCrit = false) {
-  if (e.dead) return;
+  if (e.dead || e.phased) return; // Fázovač je průsvitný: nic ho nezasáhne
   const crit = forceCrit || Math.random() < G.st.crit;
   if (crit) dmg *= G.st.critMul;
-  if (e.boss || e.elite) dmg *= G.st.bossDmg;
+  if (e.boss || e.elite || e.legend) dmg *= G.st.bossDmg;
+  // obrana nových druhů: Clona (poloviční zranění), pancíř (odečte se z každé rány), štít zepředu
+  let blocked = false;
+  if (e.prot > G.time) dmg *= 0.5;
+  if (e.d.plate) { const pl = e.d.plate * Math.sqrt(hpMul()); if (dmg - pl < dmg * 0.35) { dmg *= 0.35; blocked = true; } else dmg -= pl; }
+  if (e.d.ai === 'bulwark' && (kx || ky) && (kx * Math.cos(e.ang) + ky * Math.sin(e.ang)) / Math.hypot(kx, ky) < -0.45) { dmg *= 0.2; blocked = true; }
+  if (e.d.cloak) e.revealT = G.time + 1.2;
   e.hp -= dmg;
   // Popravčí: běžný nepřítel pod prahem zdraví rovnou padne.
-  if (G.st.execute && !e.boss && !e.elite && e.hp > 0 && e.hp < e.maxHp * G.st.execute) e.hp = 0;
+  if (G.st.execute && !e.boss && !e.elite && !e.legend && e.hp > 0 && e.hp < e.maxHp * G.st.execute) e.hp = 0;
   e.flash = 0.09;
   G.dmgBy[src] = (G.dmgBy[src] || 0) + dmg;
-  if (!e.boss) {
+  if (!e.boss && !e.legend) {
     const kb = e.elite ? 0.15 : 1 / (e.d.mass || 1);
     e.kx += kx * kb; e.ky += ky * kb;
   }
-  if (SAVE.settings.dmgNums && (!quiet || crit)) addText(e.x, e.y - e.r, Math.round(dmg), crit ? '#ffe14d' : '#ffffff', crit ? 19 : 13);
+  if (SAVE.settings.dmgNums && (!quiet || crit)) addText(e.x, e.y - e.r, Math.round(dmg), blocked ? '#8a93b8' : crit ? '#ffe14d' : '#ffffff', crit ? 19 : 13);
   if (!quiet) Sound.play.hit();
   if (e.hp <= 0) killEnemy(e);
 }
@@ -190,17 +226,25 @@ function killEnemy(e) {
   e.dead = true;
   G.kills++;
   SAVE.stats.kills++;
+  // bestiář: zabití každého druhu (potomci a projektily se nepočítají)
+  if (!e.boss && !e.d.sub && e.type !== 'mini') SAVE.bestiary[e.type] = (SAVE.bestiary[e.type] || 0) + 1;
   G.killTimes.push(G.time);
   burst(e.x, e.y, e.color, Math.min(26, 6 + e.r * 0.6), 160 + e.r * 6, 3 + e.r * 0.08);
   if (e.leech > G.time) G.p.hp = Math.min(G.st.maxHp, G.p.hp + e.leechAmt);
   if (e.boss) { bossKilled(e); return; }
+  if (e.legend) { Legends.killed(e); return; }
+  if (e.elite && G.byMeteor) Legends.meteorElite(); // elitu dorazil meteorit: možná přiletí Kometa
   Sound.play.kill();
   if (e.d.split && G.enemies.length < 480) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (e.d.splitN || 3); i++) {
       const m = spawnEnemyAt(e.d.split, e.x + rand(-12, 12), e.y + rand(-12, 12));
       const a = Math.random() * TAU; m.kx = Math.cos(a) * 240; m.ky = Math.sin(a) * 240;
     }
   }
+  // Šrapnel se rozletí na střely, Mrchožrout vrátí snědené krystaly i s úrokem.
+  if (e.d.burstN) G.effects.push({ k: 'eburst', x: e.x, y: e.y, t: 0, delay: 0.4, life: 1, n: e.d.burstN, a: e.rot, dmg: 7 * dmgMul(), color: e.color });
+  if (e.ate) dropGem(e.x, e.y, e.ate * 1.3);
+  if (e.d.noDrop) return;
   const xpScale = 1 + minutes() * 0.06;
   dropGem(e.x, e.y, e.xp * xpScale);
   const L = G.st.luck;
@@ -258,26 +302,56 @@ function mkPickup(kind, x, y, val = 0) {
   return { kind, x, y, val, n: 1, age: 0, vx: Math.cos(a) * s, vy: Math.sin(a) * s, mag: false, sp: 0, t: Math.random() * 3, dead: false };
 }
 // Krystaly a střepy, které leží blízko sebe, se potichu slijí do jednoho s jejich součtem
-// (a jiným tvarem a barvou podle velikosti). Méně předmětů na mapě, stejná hodnota.
-const MERGE_R = 30, _cells = new Map();
+// (a jiným tvarem a barvou podle velikosti). Méně předmětů na mapě = méně kreslení, stejná hodnota.
+// Čím víc jich leží, tím větší okruh slévání; mimo obrazovku se slévají v ještě větším okruhu
+// a nově padlý krystal rovnou přibude k tomu, který už leží poblíž (nevznikne nový).
+const MERGE_OFF = 420, _gridOn = new Map(), _gridOff = new Map();
+let _rOn = 56;
+const mergeRadius = n => 56 + Math.min(144, Math.max(0, n - 20) * 1.2);
+const _ck = (cx, cy, k) => ((cx * 92837111) ^ (cy * 689287499)) * 4 + k;
+const _pkKey = pk => (pk.kind === 'shard' ? 1 : 0) + (pk.mag ? 2 : 0);
+const _onScreen = (x, y) => Math.abs(x - G.cam.x) < G.viewW / 2 + 60 && Math.abs(y - G.cam.y) < G.viewH / 2 + 60;
+function _findNear(grid, R, x, y, k) {
+  const cx = Math.floor(x / R), cy = Math.floor(y / R), R2 = R * R;
+  for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iy = cy - 1; iy <= cy + 1; iy++) {
+    const list = grid.get(_ck(ix, iy, k));
+    if (list) for (const o of list) if (!o.dead && _pkKey(o) === k && d2(o.x, o.y, x, y) < R2) return o;
+  }
+  return null;
+}
+function _insert(grid, R, pk, k) {
+  const key = _ck(Math.floor(pk.x / R), Math.floor(pk.y / R), k), list = grid.get(key);
+  if (list) list.push(pk); else grid.set(key, [pk]);
+}
 function mergePickups() {
-  _cells.clear();
-  const R2 = MERGE_R * MERGE_R;
+  _gridOn.clear(); _gridOff.clear();
+  let n = 0;
+  for (const pk of G.pickups) if (!pk.dead && (pk.kind === 'gem' || pk.kind === 'shard')) n++;
+  _rOn = mergeRadius(n);
   for (const pk of G.pickups) {
-    if (pk.dead || pk.mag || pk.age < 0.35 || (pk.kind !== 'gem' && pk.kind !== 'shard')) continue;
-    const cx = Math.floor(pk.x / MERGE_R), cy = Math.floor(pk.y / MERGE_R), sh = pk.kind === 'shard' ? 1 : 0;
-    let into = null;
-    for (let ix = cx - 1; ix <= cx + 1 && !into; ix++) for (let iy = cy - 1; iy <= cy + 1 && !into; iy++) {
-      const list = _cells.get((ix * 92837111) ^ (iy * 689287499) ^ sh);
-      if (list) for (const o of list) if (!o.dead && o.kind === pk.kind && d2(o.x, o.y, pk.x, pk.y) < R2) { into = o; break; }
-    }
+    if (pk.dead || (pk.kind !== 'gem' && pk.kind !== 'shard')) continue;
+    const on = _onScreen(pk.x, pk.y), k = _pkKey(pk);
+    // letící k hráči se slévají jen mezi sebou a v malém okruhu; čerstvě padlé se nejdřív rozletí
+    const R = pk.mag ? 26 : on ? _rOn : MERGE_OFF, grid = on ? _gridOn : _gridOff;
+    if (on && !pk.mag && pk.age < 0.15) continue;
+    const into = _findNear(grid, R, pk.x, pk.y, k);
     if (into) { into.val += pk.val; into.n += pk.n; pk.dead = true; continue; }
-    const key = (cx * 92837111) ^ (cy * 689287499) ^ sh;
-    const list = _cells.get(key);
-    if (list) list.push(pk); else _cells.set(key, [pk]);
+    _insert(grid, R, pk, k);
   }
 }
+/** Krystal nebo střep, který právě padl: přibude k ležícímu poblíž, jinak vznikne nový. */
+function dropMerged(kind, x, y, val) {
+  const k = kind === 'shard' ? 1 : 0, on = _onScreen(x, y), R = on ? _rOn : MERGE_OFF, grid = on ? _gridOn : _gridOff;
+  const into = _findNear(grid, R, x, y, k);
+  if (into) { into.val += val; into.n++; return null; }
+  const pk = mkPickup(kind, x, y, val);
+  if (kind === 'gem') { pk.vx *= 0.4; pk.vy *= 0.4; }
+  G.pickups.push(pk);
+  _insert(grid, R, pk, k);
+  return pk;
+}
 function dropPickup(kind, x, y, val = 0) {
+  if (kind === 'shard') { dropMerged(kind, x, y, val); return; }
   const cap = PICKUP_CAP[kind];
   if (cap && G.pickups.reduce((n, p) => n + (p.kind === kind && !p.dead ? 1 : 0), 0) >= cap) return;
   G.pickups.push(mkPickup(kind, x, y, val));
@@ -289,8 +363,7 @@ function dropGem(x, y, val) {
       if (g && g.kind === 'gem' && !g.mag) { g.val += val; return; }
     }
   }
-  const g = mkPickup('gem', x, y, val); g.vx *= 0.4; g.vy *= 0.4;
-  G.pickups.push(g);
+  dropMerged('gem', x, y, val);
 }
 
 function collect(pk) {
@@ -330,7 +403,7 @@ function collect(pk) {
       for (const e of G.enemies) {
         if (e.dead) continue;
         if (Math.abs(e.x - p.x) < G.viewW / 2 + 40 && Math.abs(e.y - p.y) < G.viewH / 2 + 40) {
-          if (e.boss) hurtEnemy(e, e.maxHp * 0.04, 'bomb', 0, 0, true); else killEnemy(e);
+          if (e.boss || e.legend) hurtEnemy(e, e.maxHp * (e.boss ? 0.04 : 0.1), 'bomb', 0, 0, true); else killEnemy(e);
         }
       }
       G.effects.push({ k: 'ring', x: p.x, y: p.y, r: 10, maxR: G.viewR, spd: 2200, dmg: 0, knock: 0, life: 1, color: '#ffffff', visual: true, delay: 0 });
@@ -356,6 +429,7 @@ function hurtPlayer(dmg, srcX, srcY) {
   const d = Math.max(1, dmg * armorFactor(G.st.armor));
   p.hp -= d; p.inv = 0.5;
   G.hurtFlash = 1; G.noHit = 0; G.hitsTaken++;
+  Platform.vibrate(30);
   if (G.boss) G.bossClean = false;
   addShake(9);
   Sound.play.hurt();
@@ -367,21 +441,25 @@ function hurtPlayer(dmg, srcX, srcY) {
 
 function playerDown() {
   const p = G.p;
+  if (Debug.god) { p.hp = G.st.maxHp; p.inv = 1; return; } // Debug: nesmrtelnost
   if (G.revives > 0) {
     G.revives--;
     p.hp = G.st.maxHp * (G.st.reviveFull ? 1 : 0.6); p.inv = G.st.reviveFull ? 5 : 3;
     Sound.play.revive(); G.flash = 1; addShake(20);
     for (const e of G.enemies) if (!e.dead && d2(e.x, e.y, p.x, p.y) < 420 * 420) {
-      if (e.boss) { const a = Math.atan2(e.y - p.y, e.x - p.x); e.x += Math.cos(a) * 200; e.y += Math.sin(a) * 200; }
+      if (e.boss || e.legend) { const a = Math.atan2(e.y - p.y, e.x - p.x); e.x += Math.cos(a) * 200; e.y += Math.sin(a) * 200; }
       else killEnemy(e);
     }
     G.ebullets.length = 0;
+    PerfLog.ev('revive');
     G.effects.push({ k: 'ring', x: p.x, y: p.y, r: 10, maxR: 520, spd: 1400, dmg: 0, knock: 0, life: 1, color: '#ffd166', visual: true, delay: 0 });
     UI.banner(L('OŽIVENÍ', 'REVIVED'), L('Fénix tě vrátil do boje', 'The Phoenix brought you back'), 'gold');
     return;
   }
   p.hp = 0;
   G.state = 'dying'; G.dyingT = 2.2;
+  Platform.vibrate([90, 60, 220]);
+  PerfLog.ev('death');
   Sound.play.die();
   Sound.music('menu');
   addShake(24);
@@ -400,6 +478,9 @@ function updatePlayer(dt) {
     p.dashCharges--;
     p.dashHit = G.st.dashDmg ? new Set() : null;
     SAVE.stats.dashes++;
+    Platform.vibrate(12);
+    // úskok setřese přisáté pijavice
+    for (const e of G.enemies) if (e.att) { e.att = false; e.noAtt = G.time + 1.6; e.kx = Math.cos(e.attA) * 520; e.ky = Math.sin(e.attA) * 520; }
     Sound.play.dash();
   }
   if (p.dashCharges < G.st.dashMax) {
@@ -417,14 +498,14 @@ function updatePlayer(dt) {
         if (e.dead || p.dashHit.has(e.id) || d2(p.x, p.y, e.x, e.y) > (34 + e.r) * (34 + e.r)) continue;
         p.dashHit.add(e.id);
         const l = Math.hypot(p.dvx, p.dvy) || 1;
-        hurtEnemy(e, e.maxHp * (e.boss ? 0.015 : 0.15) * G.st.dashDmg, 'dash', p.dvx / l * 300, p.dvy / l * 300);
+        hurtEnemy(e, e.maxHp * (e.boss ? 0.015 : e.legend ? 0.05 : 0.15) * G.st.dashDmg, 'dash', p.dvx / l * 300, p.dvy / l * 300);
         burst(e.x, e.y, '#55f6ff', 6, 220, 2.5, 0.35);
       }
     }
     p.vx = p.dvx * 0.25; p.vy = p.dvy * 0.25;
     if (G.particles.length < MAX_PARTICLES) G.particles.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.3, max: 0.3, size: 0, color: G.pilot.color, drag: 0, ghost: p.face });
   } else {
-    const sp = G.st.speed, k = 1 - Math.exp(-dt * 12);
+    const sp = G.st.speed * (1 - (G.pSlow || 0)), k = 1 - Math.exp(-dt * 12);
     p.vx += (inp.x * sp - p.vx) * k; p.vy += (inp.y * sp - p.vy) * k;
     p.x += p.vx * dt; p.y += p.vy * dt;
   }
@@ -457,6 +538,9 @@ function currentPool() {
   for (const w of WAVES) if (m >= w[0]) base = w[1];
   const pool = Object.assign({}, base);
   if (m >= 2) for (const k in G.sector.favor) pool[k] = (pool[k] || 0) + G.sector.favor[k];
+  // vlastní druhy sektoru: [od minuty, váha]
+  const ro = G.sector.roster || {};
+  for (const k in ro) if (m >= ro[k][0]) pool[k] = (pool[k] || 0) + ro[k][1];
   return pool;
 }
 function pickType(pool) {
@@ -473,8 +557,15 @@ function spawnEnemyAt(type, x, y, opt) {
     st: 0, stT: rand(0.5, 2), ang: 0, leech: 0, leechAmt: 0, orbT: 0, ringId: 0,
   };
   if (opt && opt.elite) { e.elite = true; e.r *= 1.75; e.hp *= 22; e.dmg *= 1.5; e.speed *= 0.85; e.xp *= 12; }
+  if (d.legend) { e.legend = true; e.life = d.life; } // legendy (legends.js): odletí za life sekund
   e.maxHp = e.hp;
   G.enemies.push(e);
+  // Dvojčata chodí v páru: druhé (modré) vznikne hned vedle
+  if (d.ai === 'twin' && !(opt && opt.mate)) {
+    const m = spawnEnemyAt(type, x + rand(-80, 80), y + rand(-80, 80), { mate: e });
+    e.mate = m; m.mate = e; e.side = 1; m.side = -1; m.color = '#00bbf9';
+    e.pairA = m.pairA = Math.random() * TAU;
+  }
   return e;
 }
 
@@ -498,10 +589,12 @@ function director(dt) {
     UI.banner(L('⚠ VAROVÁNÍ', '⚠ WARNING'), BOSSES[key].name + L(' se blíží', ' is approaching'), 'boss');
     Sound.play.warning();
   }
-  if (t >= G.nextBossT) {
+  // v Aréně titánů počká další boss, dokud předchozí žije (jinak by se přetahovali o ukazatel zdraví)
+  if (t >= G.nextBossT && !(S.rush && G.boss)) {
     spawnBoss(bossKeyFor(G.bossIdx), G.bossIdx);
     G.bossIdx++;
-    G.nextBossT = G.bossIdx < BOSS_TIMES.length ? BOSS_TIMES[G.bossIdx] : (G.endless ? G.nextBossT + 300 : Infinity);
+    const bt = bossTimes();
+    G.nextBossT = G.bossIdx < bt.length ? bt[G.bossIdx] : (G.endless ? G.nextBossT + 300 : Infinity);
   }
   if (G.state !== 'play') return;
   sectorTick(dt);
@@ -516,7 +609,7 @@ function director(dt) {
     if (G.enemies.length < cap) { const sp = spawnPos(); spawnEnemyAt(pickType(pool), sp.x, sp.y); }
   }
   if (t >= G.nextElite) {
-    G.nextElite += rand(60, 85);
+    G.nextElite += rand(60, 85) * (S.rush ? 0.5 : 1);
     const sp = spawnPos(); spawnEnemyAt(pickType(pool), sp.x, sp.y, { elite: true });
   }
   if (t >= G.nextEvent && !G.boss && G.enemies.length < 330) {
@@ -528,13 +621,17 @@ function director(dt) {
 function spawnEvent(pool) {
   const p = G.p, m = minutes();
   const kind = pick(m < 3 ? ['ring', 'horde'] : ['ring', 'horde', 'stream']);
+  PerfLog.ev('wave', kind);
   if (kind === 'ring') {
     const n = Math.floor(22 + m * 3), R = G.viewR * 0.62;
     const type = G.sector.mono && G.monoType ? G.monoType : m < 4 ? 'swarmer' : pick(['swarmer', 'drone', 'wisp', 'mini']);
     for (let i = 0; i < n; i++) { const a = i / n * TAU; spawnEnemyAt(type, p.x + Math.cos(a) * R, p.y + Math.sin(a) * R); }
     UI.banner(L('OBKLÍČENÍ', 'SURROUNDED'), L('Prorazte kruh!', 'Break the circle!'), 'warn');
   } else if (kind === 'horde') {
-    const sp = spawnPos(120), n = Math.floor(18 + m * 3), type = pickType(pool);
+    let type = pickType(pool);
+    for (let i = 0; i < 4 && ENEMIES[type].noHorde; i++) type = pickType(pool);
+    if (ENEMIES[type].noHorde) type = 'drone';
+    const sp = spawnPos(120), n = Math.floor(18 + m * 3);
     for (let i = 0; i < n; i++) spawnEnemyAt(type, sp.x + rand(-90, 90), sp.y + rand(-90, 90));
     UI.banner(L('HORDA', 'HORDE'), L('Velká skupina na radaru', 'Large group on radar'), 'warn');
   } else {
@@ -552,8 +649,10 @@ function spawnEvent(pool) {
 function sectorStart() {
   const S = G.sector;
   G.meteors = []; G.monoShown = false;
+  _gridOn.clear(); _gridOff.clear(); // mřížka slévání nesmí držet předměty z minulého běhu
   if (S.mono) G.monoType = pick(Object.keys(MONO_TYPES));
   if (S.well) { const a = Math.random() * TAU; G.well = { x: Math.cos(a) * 760, y: Math.sin(a) * 760, r: 74, R: 1500, t: 0, hurt: 0 }; }
+  G.zone = S.zone ? { x: 0, y: 0, r: ZONE.big, fx: 0, fy: 0, fr: ZONE.big, tx: 0, ty: 0, tr: ZONE.big, phase: 'calm', t: ZONE.calm, out: 0 } : null;
 }
 function monoBanner() { UI.banner(L('MONOKULTURA', 'MONOCULTURE'), L('Teď jen: ', 'Now only: ') + ENEMY_NAMES[G.monoType][0], 'warn'); }
 function sectorTick(dt) {
@@ -578,6 +677,36 @@ function sectorTick(dt) {
     updateMeteors(dt);
   }
   if (S.well && G.well) updateWell(dt);
+  if (G.zone) updateZone(dt);
+}
+// Kolaps: zóna se po klidu smrští kolem nového středu (hráč musí za ní), chvíli drží a zase se rozšíří.
+// Mimo zónu ubírá prázdnota každou sekundu část zdraví (pancíř ani štít nepomůžou).
+function updateZone(dt) {
+  const z = G.zone, p = G.p, m = minutes();
+  z.t -= dt;
+  if (z.t <= 0) {
+    z.fx = z.x; z.fy = z.y; z.fr = z.r;
+    if (z.phase === 'calm') {
+      const a = Math.random() * TAU, d = rand(450, 850);
+      z.tx = p.x + Math.cos(a) * d; z.ty = p.y + Math.sin(a) * d; z.tr = Math.max(300, 460 - m * 8);
+      z.phase = 'shrink'; z.t = ZONE.shrink;
+      UI.banner(L('KOLAPS', 'COLLAPSE'), L('Zóna se smršťuje: drž se uvnitř!', 'The zone is shrinking: stay inside!'), 'warn');
+      Sound.play.warning();
+    } else if (z.phase === 'shrink') { z.phase = 'hold'; z.t = ZONE.hold; }
+    else if (z.phase === 'hold') { z.tx = z.x; z.ty = z.y; z.tr = ZONE.big; z.phase = 'grow'; z.t = ZONE.grow; }
+    else { z.phase = 'calm'; z.t = ZONE.calm; }
+  }
+  if (z.phase === 'shrink' || z.phase === 'grow') {
+    const len = z.phase === 'shrink' ? ZONE.shrink : ZONE.grow, q = 1 - z.t / len, e = q * q * (3 - 2 * q);
+    z.x = lerp(z.fx, z.tx, e); z.y = lerp(z.fy, z.ty, e); z.r = lerp(z.fr, z.tr, e);
+  }
+  const out = Math.hypot(p.x - z.x, p.y - z.y) > z.r;
+  z.out = out ? z.out + dt : 0;
+  if (out && G.state === 'play') {
+    p.hp -= G.st.maxHp * (0.07 + m * 0.004) * dt;
+    G.hurtFlash = Math.max(G.hurtFlash, 0.35); G.noHit = 0;
+    if (p.hp <= 0) playerDown();
+  }
 }
 // Meteorit: nejdřív varovná čára přes obrazovku (kolem hráče), pak kámen proletí. Hráče zraní,
 // běžné nepřátele v cestě rozdrtí (elity a bossy jen zraní).
@@ -588,7 +717,7 @@ function launchMeteor(a, off) {
 }
 function hazardKill(e, kx, ky) {
   if (e.boss) return;
-  if (e.elite) { hurtEnemy(e, e.maxHp * 0.25, 'hazard', kx, ky, true); return; }
+  if (e.elite || e.legend) { hurtEnemy(e, e.maxHp * (e.legend ? 0.1 : 0.25), 'hazard', kx, ky, true); return; }
   SAVE.stats.hazardKills = (SAVE.stats.hazardKills || 0) + 1;
   killEnemy(e);
 }
@@ -603,7 +732,7 @@ function updateMeteors(dt) {
     for (const e of _q) {
       if (e.dead || d2(m.x, m.y, e.x, e.y) > (m.r + e.r) * (m.r + e.r)) continue;
       if (e.boss) { if (!m.boss) { m.boss = true; hurtEnemy(e, e.maxHp * 0.04, 'hazard', 0, 0, true); } }
-      else if (!e.mHit || e.mHit !== m) { e.mHit = m; hazardKill(e, Math.cos(m.a) * 500, Math.sin(m.a) * 500); }
+      else if (!e.mHit || e.mHit !== m) { e.mHit = m; G.byMeteor = true; hazardKill(e, Math.cos(m.a) * 500, Math.sin(m.a) * 500); G.byMeteor = false; }
     }
     if (G.particles.length < MAX_PARTICLES) for (let i = 0; i < 2; i++) {
       const b = m.a + Math.PI + rand(-0.35, 0.35);
@@ -630,9 +759,9 @@ function updateWell(dt) {
     if (e.dead) continue;
     const ex = w.x - e.x, ey = w.y - e.y, ed = Math.hypot(ex, ey) || 1;
     if (ed > w.R) continue;
-    const pull = (e.boss ? 0.25 : 1) * (200 * Math.pow(1 - ed / w.R, 1.3) + 25);
+    const pull = (e.boss || e.legend ? 0.25 : 1) * (200 * Math.pow(1 - ed / w.R, 1.3) + 25);
     e.x += ex / ed * Math.min(pull * dt, ed); e.y += ey / ed * Math.min(pull * dt, ed);
-    if (!e.boss && ed < w.r + e.r * 0.4) hazardKill(e, 0, 0);
+    if (!e.boss && !e.legend && ed < w.r + e.r * 0.4) hazardKill(e, 0, 0);
   }
   if (G.particles.length < MAX_PARTICLES && Math.random() < 0.8) {
     const a = Math.random() * TAU, rr = w.r * rand(1.6, 3.2);
@@ -641,15 +770,17 @@ function updateWell(dt) {
 }
 
 // ── Bossové ─────────────────────────────────────────────────────────────────
+// Časy bossů: Aréna titánů má vlastní, hustší přehlídku.
+const bossTimes = () => G.sector.bossTimes || BOSS_TIMES;
 function bossKeyFor(i) {
-  if (i < BOSS_TIMES.length) return G.sector.bosses[i];
+  if (i < bossTimes().length) return G.sector.bosses[i];
   return pick(Object.keys(BOSSES));
 }
 function spawnBoss(key, idx) {
   const d = BOSSES[key];
   const a = Math.random() * TAU, p = G.p;
-  const final = idx === BOSS_TIMES.length - 1;
-  const mult = idx >= BOSS_TIMES.length ? 1 + (idx - BOSS_TIMES.length + 1) * 0.6 : 1;
+  const bt = bossTimes(), final = idx === bt.length - 1;
+  const mult = idx >= bt.length ? 1 + (idx - bt.length + 1) * 0.6 : 1;
   const e = {
     id: ++G.uid, type: 'boss', d: { shape: d.shape, mass: 1000 }, x: p.x + Math.cos(a) * G.viewR * 0.75, y: p.y + Math.sin(a) * G.viewR * 0.75,
     vx: 0, vy: 0, kx: 0, ky: 0, r: d.r, color: d.color, hp: d.hp * (1 + minutes() * 0.36) * G.sector.hp * (1 + G.od * 0.25) * mult, speed: d.speed * (1 + G.od * 0.03), dmg: d.dmg * dmgMul(), xp: 0,
@@ -660,6 +791,8 @@ function spawnBoss(key, idx) {
   G.enemies.push(e);
   G.boss = e;
   G.bossClean = true;
+  PerfLog.ev('boss', key);
+  Platform.vibrate([70, 50, 70]);
   UI.bossBar(d.name, 1);
   Sound.music('boss');
   addShake(10);
@@ -774,11 +907,13 @@ function updateBoss(e, dt) {
 }
 
 function bossKilled(e) {
+  PerfLog.ev('bossKilled', e.boss.key);
   const B = e.boss;
   G.boss = null;
   UI.bossBar(null);
   SAVE.stats.bossKills++;
   if (G.bossClean) SAVE.stats.cleanBoss = 1;
+  Platform.vibrate([60, 40, 140]);
   Sound.play.bossdie();
   G.timeScale = 0.15; G.flash = 1; addShake(26);
   burst(e.x, e.y, e.color, 120, 700, 5, 1.6);
@@ -810,20 +945,42 @@ function markVictory() {
 
 // ── Truhly ──────────────────────────────────────────────────────────────────
 function openChest(big) {
+  PerfLog.ev('chest', big ? 'big' : 'small');
+  Platform.vibrate(25);
   const rewards = [];
   const evos = upgradePool().filter(c => c.kind === 'evo');
   if (evos.length) { applyChoice(evos[0]); rewards.push(evos[0]); }
-  const L = G.st.luck;
-  let count = (big ? 3 : (Math.random() < 0.06 * L ? 5 : Math.random() < 0.25 * L ? 3 : 1)) + G.st.chestItems;
+  const luck = G.st.luck;
+  let count = (big ? 3 : (Math.random() < 0.06 * luck ? 5 : Math.random() < 0.25 * luck ? 3 : 1)) + G.st.chestItems;
   if (evos.length) count = Math.max(0, count - 1);
   for (let i = 0; i < count; i++) {
     const pool = upgradePool().filter(c => c.kind !== 'evo');
-    // když už není co vylepšit, truhla dá mutaci
-    const c = pool.length ? weighted(pool, c => c.isNew ? c.w * 0.5 : c.w) : mutationChoice();
+    // když už není co vylepšit, truhla dá mutaci; s automatickým výběrem vybere podle priorit
+    // z nabídky tří karet (jako při postupu)
+    const offer = [];
+    let rest = pool;
+    while (offer.length < (SAVE.settings.autoPick ? 3 : 1) && rest.length) {
+      const o = weighted(rest, c => c.isNew ? c.w * 0.5 : c.w);
+      offer.push(o); rest = rest.filter(x => x !== o);
+    }
+    if (!pool.length) for (let k = 0; k < (SAVE.settings.autoPick ? 3 : 1); k++) {
+      const m = mutationChoice(offer.map(o => o.id));
+      if (m.kind === 'gold' && offer.length) break;
+      offer.push(m);
+    }
+    const c = SAVE.settings.autoPick ? autoPickBest(offer) : offer[0];
     applyChoice(c); rewards.push(c);
   }
   const sh = Math.round(randi(8, 18) * shardMul() * (big ? 3 : 1) * G.st.bounty);
   G.shards += sh;
+  // Nastavení „Truhly bez okna“: obsah se jen krátce ukáže nad lodí a hraje se dál.
+  if (SAVE.settings.autoChest) {
+    Sound.play.chest();
+    UI.autoPicked(rewards);
+    addText(G.p.x, G.p.y - 22, `${L('Zásobník', 'Cache')} +${sh} ◆`, '#e08bff', 15, 1.6);
+    UI.refreshLoadout();
+    return;
+  }
   G.state = 'chest';
   Sound.play.chest();
   Sound.muffle(true);
@@ -856,9 +1013,9 @@ function upgradePool() {
     const d = WEAPONS[w.id];
     if (!d.evolved && w.level < 8) pool.push({ kind: 'weapon', id: w.id, lvl: w.level + 1, w: 1.25 });
     // evoluční zbraň se dál přetěžuje (★1–★4)
-    if (d.evolved && (w.oc || 0) < OC_MAX) pool.push({ kind: 'oc', id: w.id, lvl: (w.oc || 0) + 1, w: 1.15 });
+    if (d.evolved && (w.oc || 0) < G.st.ocMax) pool.push({ kind: 'oc', id: w.id, lvl: (w.oc || 0) + 1, w: 1.15 });
   }
-  if (G.weapons.length < G.st.wSlots) for (const id of BASE_WEAPONS) if (!ownsFamily(id) && unlocked(WEAPONS[id])) pool.push({ kind: 'weapon', id, lvl: 1, isNew: true, w: 0.85 });
+  if (G.weapons.length < G.st.wSlots) for (const id of BASE_WEAPONS) if (!ownsFamily(id) && unlocked(WEAPONS[id]) && !G.banned.has(id)) pool.push({ kind: 'weapon', id, lvl: 1, isNew: true, w: 0.85 });
   const owned = Object.keys(G.passives);
   for (const id of owned) if (G.passives[id] < PASSIVES[id].max) pool.push({ kind: 'passive', id, lvl: G.passives[id] + 1, w: 1 });
   if (owned.length < G.st.pSlots) for (const id in PASSIVES) if (!G.passives[id] && unlocked(PASSIVES[id])) pool.push({ kind: 'passive', id, lvl: 1, isNew: true, w: PASSIVES[id].rare ? 0.3 : 0.75 });
@@ -928,6 +1085,7 @@ function applyChoice(c) {
     G.weapons[i] = w;
     const isNewEvo = !SAVE.evolutions[c.id];
     SAVE.evolutions[c.id] = true; SAVE.seen[c.id] = true;
+    PerfLog.ev('evo', c.id);
     G.evolvedRun.push(c.id);
     G.flash = 1; addShake(12);
     Sound.play.evolve();
@@ -940,26 +1098,55 @@ function applyChoice(c) {
   }
 }
 
-/** Kde je karta v pořadí priorit (menší = dřív); karta může patřit pod víc položek, platí ta vyšší. */
+/** Pod které položky pořadí karta patří (startovní zbraň je i svou zbraní, katalyzátor i svým doplňkem). */
+function prioKeys(c) {
+  const start = id => (id === G.startWeapon ? ['start'] : []);
+  if (c.kind === 'weapon') return [...start(c.id), 'w:' + c.id];
+  if (c.kind === 'passive') return [...(c.evoHint ? ['catalyst'] : []), 'p:' + c.id];
+  if (c.kind === 'evo') return [...start(c.from), 'evo'];
+  if (c.kind === 'oc') return [...start(WEAPONS[c.id].from), 'oc'];
+  if (c.kind === 'mut') return ['m:' + c.id];
+  return [c.kind];
+}
+/** Kde je karta v pořadí priorit (menší = dřív); platí její nejvyšší položka. Evoluce a přetížení
+ *  rozhoduje mezi sebou pořadí zbraní, ze kterých vznikly. */
 function prioIndex(c, order) {
-  const keys = c.kind === 'weapon' ? [...(c.id === G.startWeapon ? ['start'] : []), 'w:' + c.id]
-    : c.kind === 'passive' ? [...(c.evoHint ? ['catalyst'] : []), 'p:' + c.id] : [c.kind];
   let best = Infinity;
-  for (const k of keys) { const i = order.indexOf(k); if (i >= 0 && i < best) best = i; }
-  return best;
+  for (const k of prioKeys(c)) { const i = order.indexOf(k); if (i >= 0 && i < best) best = i; }
+  const fam = c.kind === 'evo' ? c.from : c.kind === 'oc' ? WEAPONS[c.id].from : null;
+  const sub = fam ? order.indexOf('w:' + fam) : -1;
+  return best * 1000 + (sub >= 0 ? sub : 999);
 }
 function autoPickBest(choices) {
   const order = prioList(SAVE.settings.prio);
   return choices.reduce((b, c) => (prioIndex(c, order) < prioIndex(b, order) ? c : b));
 }
+// Mistrovské dílo Ozvěna: s šancí G.st.echo dá postup navíc i nejlepší ze zbylých karet nabídky
+// (podle pořadí priorit). Karta musí po první volbě pořád platit (místo, úroveň, zbraň).
+function stillValid(c) {
+  if (c.kind === 'heal' || c.kind === 'gold') return true;
+  if (c.kind === 'mut') return (G.mut[c.id] || 0) < G.st.mutMax;
+  return upgradePool().some(o => o.kind === c.kind && o.id === c.id && o.lvl === c.lvl);
+}
+function echoPick(offer, first) {
+  if (!G.st.echo || Math.random() >= G.st.echo) return null;
+  const rest = offer.filter(c => c !== first && stillValid(c));
+  if (!rest.length) return null;
+  const c = autoPickBest(rest);
+  applyChoice(c);
+  return Object.assign({}, c, { echo: true });
+}
 // Automatický výběr: hra se nezastaví, vybere kartu nejvýš v pořadí priorit a jen ji krátce ukáže.
 function autoLevelUp() {
   const picked = [];
   while (G.pendingLevels > 0 && picked.length < 60) {
-    const c = autoPickBest(genChoices());
+    const offer = genChoices(), c = autoPickBest(offer);
     applyChoice(c); picked.push(c);
+    const e = echoPick(offer, c);
+    if (e) picked.push(e);
     G.pendingLevels--;
   }
+  PerfLog.ev('levelup', { n: picked.length, lvl: G.level });
   Sound.play.levelup();
   UI.refreshLoadout();
   UI.autoPicked(picked);
@@ -968,6 +1155,8 @@ function autoLevelUp() {
 function openLevelUp() {
   if (SAVE.settings.autoPick) { autoLevelUp(); return; }
   G.state = 'levelup';
+  Platform.vibrate([18, 50, 18]);
+  PerfLog.ev('levelup', { n: G.pendingLevels, lvl: G.level, manual: true });
   G.choices = genChoices();
   Sound.play.levelup();
   Sound.muffle(true);
@@ -976,6 +1165,8 @@ function openLevelUp() {
 function pickChoice(i) {
   if (G.state !== 'levelup' || !G.choices || !G.choices[i]) return;
   applyChoice(G.choices[i]);
+  const e = echoPick(G.choices, G.choices[i]);
+  if (e) UI.autoPicked([e]);
   Sound.play.select();
   afterLevelPick();
 }
@@ -1022,7 +1213,7 @@ function checkAchievements(inRun) {
       SAVE.shards += a.reward;
       if (inRun) G.newAch.push(a);
       Sound.play.achieve();
-      UI.toast(a.name, `${a.desc} · +${a.reward} ◆`, a.icon);
+      UI.toast(a.name, `${a.desc} · +${fmtNum(a.reward)} ◆${a.perk ? ` · ${L('navždy', 'forever')} ${perkText(a.perk)}` : ''}`, a.icon);
       if (a.pilot) { const pl = PILOTS.find(p => p.id === a.pilot); setTimeout(() => UI.toast(L('Nový pilot: ', 'New pilot: ') + pl.name, pl.role + L(' je připraven(a) k letu', ' is ready to fly'), 'rocket', pl.color), 900); }
       // zbraně a doplňky pro pokročilé, které tento úspěch odemyká
       const opened = [...BASE_WEAPONS.map(id => WEAPONS[id]), ...Object.values(PASSIVES)].filter(o => o.unlock === a.id);
@@ -1044,6 +1235,7 @@ function trackStats() {
 function endRun(reason) {
   if (G.ended) return;
   G.ended = true;
+  Platform.keepAwake(false);
   trackStats();
   const earned = Math.round(G.shards + G.clearBonus);
   SAVE.shards += earned;
@@ -1055,6 +1247,7 @@ function endRun(reason) {
   checkAchievements(true);
   persist();
   G.state = 'over';
+  PerfLog.end(reason);
   Sound.muffle(false);
   Sound.music('menu');
   UI.showGameOver({ reason, earned, victory: G.victory });
@@ -1072,8 +1265,11 @@ function updateGame(rawDt) {
   G.timeScale = Math.min(1, G.timeScale + rawDt * 0.9);
   const dt = rawDt * G.timeScale;
   G.time += dt;
-  updatePlayer(dt);
+  let pt = PerfLog.t();
+  updatePlayer(dt); pt = PerfLog.lap('u.player', pt);
   director(dt);
+  if (G.state === 'play') Legends.tick(dt); // podmínky příchodu legend (legends.js)
+  PerfLog.lap('u.director', pt);
   stepWorld(dt, false);
   if (G.victoryT > 0) {
     G.victoryT -= rawDt;
@@ -1081,37 +1277,42 @@ function updateGame(rawDt) {
   }
   G.statTick += rawDt;
   if (G.statTick >= 1) {
+    const st = PerfLog.t();
     G.statTick = 0;
     trackStats();
     checkAchievements(true);
     Sound.setLevel(G.time > 600 ? 2 : G.time > 180 ? 1 : 0);
+    PerfLog.lap('u.stats', st);
   }
   if (G.pendingLevels > 0 && G.state === 'play') openLevelUp();
 }
 
 function stepWorld(dt, frozen) {
   const p = G.p;
+  let pt = PerfLog.t();
   // mřížka
   G.grid.clear();
   let maxR = 10;
   for (const e of G.enemies) { G.grid.insert(e); if (e.r > maxR) maxR = e.r; }
   G.maxR = maxR;
+  pt = PerfLog.lap('u.grid', pt);
 
-  if (!frozen) for (const w of G.weapons) { const b = WB[w.id]; if (b) b.update(w, dt); }
+  if (!frozen) for (const w of G.weapons) { const b = WB[w.id]; if (b) { const wt = PerfLog.t(); b.update(w, dt); PerfLog.lapW(w.id, 0, wt); } }
+  pt = PerfLog.lap('u.weapons', pt);
 
-  updateEnemies(dt, frozen);
-  updateBullets(dt);
-  updateEBullets(dt, frozen);
-  updateEffects(dt);
+  updateEnemies(dt, frozen); pt = PerfLog.lap('u.enemies', pt);
+  updateBullets(dt); pt = PerfLog.lap('u.bullets', pt);
+  updateEBullets(dt, frozen); pt = PerfLog.lap('u.ebullets', pt);
+  updateEffects(dt); pt = PerfLog.lap('u.effects', pt);
   if (!frozen) updatePickups(dt);
-  updateParticles(dt);
+  pt = PerfLog.lap('u.pickups', pt);
+  updateParticles(dt); pt = PerfLog.lap('u.particles', pt);
 
-  // úklid
-  G.enemies = G.enemies.filter(e => !e.dead);
-  if (G.bullets.some(b => b.dead)) G.bullets = G.bullets.filter(b => !b.dead);
-  if (G.ebullets.some(b => b.dead)) G.ebullets = G.ebullets.filter(b => !b.dead);
-  if (G.pickups.some(b => b.dead)) G.pickups = G.pickups.filter(b => !b.dead);
-  G.effects = G.effects.filter(f => f.life > 0);
+  // úklid na místě: žádná nová pole v každém snímku (méně práce pro garbage collector)
+  dropDead(G.enemies); dropDead(G.bullets); dropDead(G.ebullets); dropDead(G.pickups);
+  let fw = 0;
+  for (let i = 0; i < G.effects.length; i++) { const f = G.effects[i]; if (f.life > 0) G.effects[fw++] = f; }
+  G.effects.length = fw;
 
   // kamera
   const k = 1 - Math.exp(-dt * 8);
@@ -1120,11 +1321,19 @@ function stepWorld(dt, frozen) {
   G.shake = Math.max(0, G.shake - dt * 40);
   G.flash = Math.max(0, G.flash - dt * 2.2);
   G.hurtFlash = Math.max(0, G.hurtFlash - dt * 2.5);
+  PerfLog.lap('u.cleanup', pt);
+}
+
+function dropDead(arr) {
+  let w = 0;
+  for (let i = 0; i < arr.length; i++) { const o = arr[i]; if (!o.dead) arr[w++] = o; }
+  arr.length = w;
 }
 
 function updateEnemies(dt, frozen) {
   const p = G.p;
   const farR = G.viewR * 1.6;
+  G.pSlowN = 0; G.mineN = G.mineCount || 0; G.mineCount = 0;
   for (let i = 0; i < G.enemies.length; i++) {
     const e = G.enemies[i];
     if (e.dead) continue;
@@ -1141,7 +1350,9 @@ function updateEnemies(dt, frozen) {
     let mx = dx / dist, my = dy / dist;
     let sp = e.speed;
     if (e.slowT > 0) { e.slowT -= dt; sp *= 1 - e.slow; }
+    if (e.haste > G.time) sp *= 1.4; // Velitel
     const d = e.d;
+    let noHit = false;
     if (e.stream !== undefined) {
       mx = Math.cos(e.stream); my = Math.sin(e.stream);
       if (e.t > 9) e.stream = undefined;
@@ -1150,7 +1361,8 @@ function updateEnemies(dt, frozen) {
       e.stT -= dt;
       if (e.stT <= 0 && dist < d.ranged.range && !frozen) {
         e.stT = d.ranged.cd * rand(0.8, 1.2);
-        fireE(e.x, e.y, Math.atan2(dy, dx), d.ranged.spd, d.ranged.dmg * dmgMul(), e.color, 6);
+        const n = d.ranged.n || 1, a0 = Math.atan2(dy, dx);
+        for (let k = 0; k < n; k++) fireE(e.x, e.y, a0 + (k - (n - 1) / 2) * (d.ranged.spread || 0), d.ranged.spd, d.ranged.dmg * dmgMul(), e.color, 6);
         Sound.play.eshoot();
       }
     } else if (d.dash) {
@@ -1181,6 +1393,12 @@ function updateEnemies(dt, frozen) {
           continue;
         }
       }
+    } else if (d.ai) {
+      M.mx = mx; M.my = my; M.sp = sp; M.lock = false; M.noHit = false;
+      FOE_AI[d.ai](e, d, dt, dist, dx, dy, frozen);
+      if (e.dead) continue;
+      if (M.lock) { if (!e.att) e.rot += dt * (d.spin || 0.8); continue; }
+      mx = M.mx; my = M.my; sp = M.sp; noHit = M.noHit;
     }
     // separace
     let sx = 0, sy = 0;
@@ -1197,15 +1415,21 @@ function updateEnemies(dt, frozen) {
     e.vx = mx * sp + sx * 90; e.vy = my * sp + sy * 90;
     e.x += (e.vx + e.kx) * dt; e.y += (e.vy + e.ky) * dt;
     const kd = Math.exp(-dt * 7); e.kx *= kd; e.ky *= kd;
-    if (d.shape === 'tri' || d.shape === 'dart' || d.shape === 'arrow') e.rot = Math.atan2(e.vy, e.vx);
-    else e.rot += dt * (d.shape === 'star' ? 3 : 0.8);
-    // kontakt s hráčem
-    if (!frozen && dist < e.r + p.r) hurtPlayer(e.dmg, e.x, e.y);
-    // recyklace vzdálených nepřátel
-    if (dist > farR) {
+    if (d.faceA && e.ang !== undefined) e.rot = e.ang;
+    else if (d.faceP) e.rot = e.st === 1 ? e.ang : Math.atan2(dy, dx);
+    else if (d.face || d.shape === 'tri' || d.shape === 'dart' || d.shape === 'arrow') e.rot = Math.atan2(e.vy, e.vx);
+    else e.rot += dt * (e.rage ? 6 : d.spin || (d.shape === 'star' ? 3 : 0.8));
+    // kontakt s hráčem (Beran navíc odhodí)
+    if (!frozen && !noHit && dist < e.r + p.r) {
+      hurtPlayer(e.dmg, e.x, e.y);
+      if (d.ai === 'ram' && e.v) { p.vx += dx / dist * e.v * 1.4; p.vy += dy / dist * e.v * 1.4; e.v = e.speed; }
+    }
+    // recyklace vzdálených nepřátel (legendy se nepřesouvají: přiletěly za hráčem a zase odletí)
+    if (dist > farR && !e.legend) {
       const sp2 = spawnPos(40); e.x = sp2.x; e.y = sp2.y; e.stream = undefined;
     }
   }
+  G.pSlow = Math.min(0.6, G.pSlowN);
 }
 
 function updateBullets(dt) {
@@ -1227,7 +1451,7 @@ function updateBullets(dt) {
     G.grid.query(b.x, b.y, b.r + G.maxR, _q);
     for (let i = 0; i < _q.length; i++) {
       const e = _q[i];
-      if (e.dead) continue;
+      if (e.dead || e.phased) continue;
       if (b.hits && b.hits.includes(e.id)) continue;
       const rr = b.r + e.r;
       if (d2(b.x, b.y, e.x, e.y) < rr * rr) {
@@ -1260,8 +1484,33 @@ function updateEBullets(dt, frozen) {
 
 function updateEffects(dt) {
   const p = G.p;
+  let fires = 0, shells = 0;
   for (const f of G.effects) {
     switch (f.k) {
+      case 'efire': {
+        // hořící stopa Žhavce: pálí hráče, který do ní vletí
+        fires++; f.life -= dt;
+        if (G.state === 'play' && d2(f.x, f.y, p.x, p.y) < (f.r + p.r * 0.6) * (f.r + p.r * 0.6)) hurtPlayer(f.dmg);
+        break;
+      }
+      case 'eburst': {
+        // Šrapnel: po krátkém varování se rozletí na střely
+        f.t += dt;
+        if (f.t >= f.delay) { f.life = 0; for (let i = 0; i < f.n; i++) fireE(f.x, f.y, i / f.n * TAU + f.a, 190, f.dmg, f.color, 6); Sound.play.eshoot(); }
+        break;
+      }
+      case 'eshell': {
+        // granát Minometu: po zpoždění dopadne do vyznačeného kruhu
+        shells++; f.t += dt;
+        if (f.t >= f.delay) {
+          f.life = 0;
+          G.effects.push({ k: 'boom', x: f.x, y: f.y, r: f.r, life: 0.4, max: 0.4, color: f.color });
+          burst(f.x, f.y, f.color, 16, f.r * 4, 3, 0.5);
+          Sound.play.explode(); addShake(3);
+          if (G.state === 'play' && d2(f.x, f.y, p.x, p.y) < (f.r + p.r) * (f.r + p.r)) hurtPlayer(f.dmg, f.x, f.y);
+        }
+        break;
+      }
       case 'ring': {
         if (f.delay > 0) { f.delay -= dt; f.x = p.x; f.y = p.y; break; }
         f.r += f.spd * dt;
@@ -1335,6 +1584,7 @@ function updateEffects(dt) {
       default: f.life -= dt;
     }
   }
+  G.fireN = fires; G.shellN = shells;
 }
 
 function shardText() {
@@ -1348,7 +1598,7 @@ function updatePickups(dt) {
   let gems = 0;
   if (G.shardAcc && G.time - (G.shardTextT || -9) > 0.3) shardText();
   G.mergeT -= dt;
-  if (G.mergeT <= 0) { G.mergeT = 0.25; mergePickups(); }
+  if (G.mergeT <= 0) { G.mergeT = 0.15; const mt = PerfLog.t(); mergePickups(); PerfLog.lap('u.merge', mt); }
   if (G.st.gravWave) {
     G.gravT -= dt;
     if (G.gravT <= 0) {

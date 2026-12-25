@@ -229,6 +229,7 @@ const UI = {
       <div class="set"><label>${L('Stíny', 'Shadows')}</label><button class="toggle ${s.shadows ? 'on' : ''}" data-act="toggleShadows"></button></div>
       <div class="set"><label>${L('Efekty a prostředí', 'Effects & ambience')}</label><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-vol="sfx"></div>
       <div class="set"><label>${L('Hudba', 'Music')}</label><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-vol="music"></div>
+      ${window.GCFull && window.GCFull.mode ? `<div class="set"><label>${L('Celá obrazovka', 'Full screen')}</label><button class="btn" data-gcfull>${window.GCFull.icon()} ${L('Přepnout', 'Toggle')}</button></div>` : ''}
       ${window.GCMusic ? `<div class="set"><label>${L('Vlastní playlist', 'Your playlist')}</label><button class="btn" data-gcmusic>${L('Nastavit hudbu', 'Music settings')}</button></div>` : ''}
       <div class="keys">
         <span><kbd>W A S D</kbd></span><span>${L('Pohyb', 'Move')}</span><span><kbd>Shift</kbd></span><span>${L('Sprint', 'Sprint')}</span><span><kbd>${L('Mezerník', 'Space')}</kbd></span><span>${L('Skok / plavání nahoru', 'Jump / swim up')}</span>

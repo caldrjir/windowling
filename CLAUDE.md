@@ -9,7 +9,8 @@ Read `docs/product.md` and `docs/architecture.md` before larger changes.
 games with a shared shell, language switch, per-game stats and Google sign-in. The library
 holds two shelves: action games (**VOIDBORN**, **STARSPIRE**, **DRIFTWOOD** with multiplayer worlds, **HOLLOW SUN** – an isometric ARPG on PlayCanvas, Act I of its Game Design Bible) and
 **Puzzles** (Sudoku, Nonograms, Kakuro, Pulsar falling blocks, Fúze/2048, Miny,
-Omalovánky colour by number, Mahjong, Skládačka jigsaw, Šachy chess, Piškvorky gomoku, Sokoban, Clickomania, Rybky à la Fish Fillets, Mlsoun maze chase à la Pac-Man, Had snake, Skokan à la Doodle Jump, Vlak à la the Czech classic Vlak (train), Bombarďák à la Bomberman, Dáma (Czech draughts, online for two), Lodě battleship (online for two), Člověče, nezlob se (online for two), Osadníci settlers à la Catan (online for two), Tanky two-player artillery, Červíci worms war) built on a shared puzzle kit, plus Vesnička, an idle village game of its own (no kit). A second header tab, Game wikis, lists guide pages for games we play with friends (Gray Zone Warfare). Later games will store progress in Postgres.
+Omalovánky colour by number, Mahjong, Skládačka jigsaw, Šachy chess, Piškvorky gomoku, Sokoban, Clickomania, Rybky à la Fish Fillets, Mlsoun maze chase à la Pac-Man, Had snake, Skokan à la Doodle Jump, Vlak à la the Czech classic Vlak (train), Bombarďák à la Bomberman, Dáma (Czech draughts, online for two), Lodě battleship (online for two), Člověče, nezlob se (online for two), Osadníci settlers à la Catan (online for two), Tanky two-player artillery, Červíci worms war, and the online-only party games for 2-8 phones Postřeh reflex,
+Součty shared number board, Paprsky co-op lasers, Kresli a hádej draw and guess, and the real-time action games Světelné stopy light trails, Sumo aréna, Vzdušný hokej air hockey, Barevná bitva paint battle, Tankový souboj maze tanks and the co-op Obrana jádra core defence, Panika na lodi shouted ship panels, Dva na laně rope climbing for two, the tower defence Bašty, Minigolf, everyone on the same hole at once, the co-op Bláznivá kuchyně, one kitchen split across phones, the turn-based physics stacker Věž z kostek for 2-4 and the hidden-traitor game Sabotér for 4-8) built on a shared puzzle kit, plus Vesnička, an idle village game of its own (no kit). A second header tab, Game wikis, lists guide pages for games we play with friends (Gray Zone Warfare). Later games will store progress in Postgres.
 
 (Until v0.x the repo held a life simulation; it was removed in the Game Center rewrite.
 Its history is in git and `CHANGELOG.md`.)
@@ -66,13 +67,16 @@ docker/                        Local infrastructure (Postgres init scripts)
    Load `<script src="../presence.js"></script>` so the hub can count its players, and
    `<script src="../sync.js"></script>` as the first script in `<head>` (cloud saves), followed by
    `<script src="../music.js"></script>` (background music: a game with music of its own mutes it
-   while `GCMusic.gameMusic` is false and keeps its sound effects; other games get a generated playlist). Save to
+   while `GCMusic.gameMusic` is false and keeps its sound effects; other games get a generated playlist) and
+   `<script src="../fullscreen.js"></script>` (full screen: puzzle-kit games get a top-bar button, other games
+   put a `data-gcfull` button in their settings). Save to
    `<id>.save.v1` / `gamecenter.stats.<id>` so the progress follows a signed-in player.
 2. Add an entry to `GAMES` in `apps/web/src/lib/games/registry.ts` (texts in cs + en, `path`,
    `statsKey`, cover colours).
 3. Make it playable on phones (touch input, small screens) - or, for mouse + keyboard games,
    set `desktopOnly: true` and load `js/desktop-only.js`-style redirect (see DRIFTWOOD) - and extend `apps/web/e2e/app.test.ts`
-   so it launches without page errors (desktop and mobile projects).
+   so it launches without page errors (desktop and mobile projects). Tag the game's tests with
+   `{ tag: '@<id>' }`: CI then runs only them for a PR that changes just the game.
 4. If it loads anything external, update the CSP in `apps/web/svelte.config.js`.
 
 A **puzzle game** loads `../puzzle-kit/kit.js` + `kit.css` and calls `Kit.game({ id, title, diffs,
@@ -81,7 +85,11 @@ generate(seed, diff), create(el, puzzle, saved, api), rules })`; its catalogue e
 seed (daily puzzles and Path levels are the same for everyone) and give a unique solution; test
 them in Node before shipping. Add it to `apps/web/e2e/puzzles.test.ts`. For online play add
 `online: { kind: 'race' }` and an instance `progress()` (0..1), or `kind: 'turn'` and play
-through `opts.net` (see `docs/architecture.md`, Online puzzles). Leaderboards come for free
+through `opts.net` (see `docs/architecture.md`, Online puzzles). A game played only online with
+2-8 people sets `onlineOnly: true, online: { kind: 'live', min, coop? }`, loads
+`../puzzle-kit/live.js` and runs as a pure function of the room's act log (`KitLive.run`); a real-time
+action game adds `fast: true, max` and runs an integer-only 30 Hz simulation with rollback
+(`../puzzle-kit/action.js` + `touch.js`, `KitAction.run`; check it with `KitAction.replay` in Node). Leaderboards come for free
 (daily, levels, `metric: 'score'` or `ranked: true` free modes); keep diffs whose puzzles differ
 per game (random deals) unranked.
 
@@ -126,3 +134,10 @@ pnpm db:generate --name x  # create a migration after editing packages/database/
   classes needs a new `migrations` tag in `wrangler.jsonc`.
 - Env is validated by `parseServerEnv` (`apps/web/src/lib/server/env.ts`). Add new vars there,
   to `.env.example`, and to `docs/development.md`.
+- VOIDBORN has its own SemVer in `static/games/voidborn/js/version.js` (shown next to the FPS counter,
+  in Settings and in the performance log). Bump it in every change to the game and add a line to the
+  log comment there: PATCH = fixes and performance, MINOR = new content or features, MAJOR = a change
+  that breaks existing saves.
+- VOIDBORN rendering: draw repeated or soft shapes as cached sprites (`Sprites.*` + `drawImage`), not
+  per-frame gradients, dashed lines, `shadowBlur` or changing paths; players' performance logs showed
+  the time goes to the browser's canvas rasterization, not to the game's JavaScript.

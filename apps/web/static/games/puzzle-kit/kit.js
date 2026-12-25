@@ -98,7 +98,8 @@ const Kit = (() => {
     play: { did: L('Dokončeno', 'Completed'), didIn: L('Dokončeno za', 'Completed in'), title: L('Hotovo!', 'Done!'), shelf: L('Hry', 'Games'), diff: L('Režim', 'Mode'), prep: L('Připravuji hru…', 'Preparing the game…'), free: L('Pokaždé nová hra. Vyber režim:', 'A new game every time. Pick a mode:'), first: L('Dokonči první hru', 'Finish your first game'), n: n => L(`Dokonči ${n} her`, `Finish ${n} games`), at: d => L(`Dokonči hru v režimu ${d}`, `Finish a game in ${d} mode`) },
   };
   let W = WORDS.solve;
-  // Části, které hra může vypnout: Kit.game({ daily: false, path: false, quests: false, perfect: false }).
+  // Části, které hra může vypnout: Kit.game({ daily: false, path: false, quests: false, perfect: false, free: false }).
+  // Kit.game({ onlineOnly: true }) vypne všechno sólové: hra se hraje jen online s dalšími lidmi.
   const has = k => DEF[k] !== false;
 
   // Týdenní úkoly: stejné pro všechny hry, nové každé pondělí.
@@ -282,6 +283,7 @@ const Kit = (() => {
         <div class="k-pill k-shards" title="${L('Hvězdný prach', 'Stardust')}">${icon('gem')}<b id="kShards">0</b></div>
         <button class="k-icon" id="kMusic" aria-label="${L('Hudba', 'Music')}" title="${L('Hudba', 'Music')}">${icon('music')}</button>
         <button class="k-icon" id="kSound" aria-label="${L('Zvuky', 'Sounds')}"></button>
+        ${window.GCFull && window.GCFull.mode ? `<button class="k-icon" id="kFull" data-gcfull>${window.GCFull.icon('ki')}</button>` : ''}
       </header>
       <main id="kView"></main>
       <div id="kModal" hidden></div>
@@ -373,11 +375,12 @@ const Kit = (() => {
             <b class="k-big">${lv > LEVELS ? L('Dokončeno', 'Complete') : L(`Úroveň ${lv}`, `Level ${lv}`)}</b>
             <span class="k-muted">${CHAPTERS[Math.min(CHAPTERS.length - 1, Math.floor((Math.min(lv, LEVELS) - 1) / PER_CHAPTER))]} · ${Object.keys(SAVE.levels).length} / ${LEVELS} · ${Object.values(SAVE.levels).reduce((a, b) => a + b, 0)} ${icon('star', 'tiny')}</span>
             <div class="k-row"><button class="k-btn primary" data-k="level" ${lv > LEVELS ? 'disabled' : ''}>${L('Další úroveň', 'Next level')}</button><button class="k-btn ghost" data-k="path">${L('Mapa', 'Map')}</button></div>`) : ''}
-          ${card('k-free', `
+          ${DEF.onlineOnly ? onlineCard() : ''}
+          ${has('free') ? card('k-free', `
             <div class="k-card-h">${icon('plus')}<span>${DEF.freeTitle || L('Volná hra', 'Free play')}</span></div>
             <span class="k-muted">${DEF.freeNote || W.free}</span>
-            <div class="k-diffs">${DEF.diffs.map(d => `<button class="k-btn" data-k="free" data-diff="${d.id}"><b>${d.name}</b>${d.note ? `<small>${d.note}</small>` : ''}<small>${d.metric === 'score' ? `${L('rekord', 'best')} ${fmtNum((SAVE.stats.by[d.id] || {}).bestScore || 0)}` : `${(SAVE.stats.by[d.id] || {}).n || 0}×${(SAVE.stats.by[d.id] || {}).best ? ' · ' + fmtTime(SAVE.stats.by[d.id].best) : ''}`}</small></button>`).join('')}</div>`)}
-          ${onlineCard()}
+            <div class="k-diffs">${DEF.diffs.map(d => `<button class="k-btn" data-k="free" data-diff="${d.id}"><b>${d.name}</b>${d.note ? `<small>${d.note}</small>` : ''}<small>${d.metric === 'score' ? `${L('rekord', 'best')} ${fmtNum((SAVE.stats.by[d.id] || {}).bestScore || 0)}` : `${(SAVE.stats.by[d.id] || {}).n || 0}×${(SAVE.stats.by[d.id] || {}).best ? ' · ' + fmtTime(SAVE.stats.by[d.id].best) : ''}`}</small></button>`).join('')}</div>`) : ''}
+          ${DEF.onlineOnly ? '' : onlineCard()}
           ${DEF.versus ? versusCard() : ''}
           ${has('quests') ? card('k-quests', `
             <div class="k-card-h">${icon('quest')}<span>${L('Týdenní úkoly', 'Weekly quests')}</span><em class="k-muted">${L('všechny hry', 'all games')}</em></div>
@@ -723,10 +726,17 @@ const Kit = (() => {
   // Server: /api/duel/rooms (Durable Object na místnost). Hra dostane v opts.net spojení
   // pro tahy; závodní hlavolam nabídne inst.progress() 0..1. Kód místnosti je v adrese (?duel=).
   const API = '/api/duel/rooms';
-  const ON = { ws: null, code: null, meta: null, me: null, seat: null, players: [], round: null, chat: [], offset: 0, retry: 0, applied: 0, prog: -1, progAt: 0, counted: -1, unread: 0, chatOpen: false, offline: {}, drawFrom: null, rematch: [], countT: 0 };
+  const ON = { ws: null, code: null, meta: null, me: null, seat: null, players: [], round: null, chat: [], offset: 0, retry: 0, applied: 0, prog: -1, progAt: 0, counted: -1, unread: 0, chatOpen: false, offline: {}, drawFrom: null, rematch: [], countT: 0, acts: [], liveN: 0, firstDone: 0, nextT: 0, role: null, deal: null };
   const isOnline = () => !!(cur && cur.kind === 'online');
   const pid = () => { let p = ''; try { p = localStorage.getItem('gamecenter.pid') || ''; } catch (e) { /* bez úložiště */ } if (!/^[a-zA-Z0-9]{12,40}$/.test(p)) { p = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join(''); try { localStorage.setItem('gamecenter.pid', p); } catch (e) { /* bez úložiště */ } } return p; };
   const nick = () => { if (!META.nick) { META.nick = `${L('Hvězdář', 'Stargazer')} ${100 + Math.floor(Math.random() * 900)}`; saveMeta(); } return META.nick; };
+  const liveMin = () => Math.max(2, (DEF.online && DEF.online.min) || 2);
+  const liveMax = () => Math.min(8, (DEF.online && DEF.online.max) || 8);
+  const players_ = () => (liveMin() === liveMax() ? `${liveMax()}` : `${liveMin()}–${liveMax()}`);
+  const isLive = () => !!(ON.meta && ON.meta.kind === 'live');
+  // Spolupráce a jednotka skóre: pevně, nebo podle obtížnosti kola (online.coop / unit jako funkce diff).
+  const coopOf = d => (typeof DEF.online.coop === 'function' ? !!DEF.online.coop(d) : !!DEF.online.coop);
+  const unitOf = d => (typeof DEF.online.unit === 'function' ? DEF.online.unit(d) : DEF.online.unit);
   const onDiffs = () => DEF.diffs.filter(d => !DEF.online.diffs || DEF.online.diffs.includes(d.id));
   const serverNow = () => Date.now() + ON.offset;
   const firstSeat = () => (ON.round ? ON.round.n % 2 : 0);
@@ -772,12 +782,14 @@ const Kit = (() => {
 
   function onlineCard() {
     if (!DEF.online) return '';
-    const o = onStats(), turn = DEF.online.kind === 'turn';
-    return card('k-online', `
+    const o = onStats(), turn = DEF.online.kind === 'turn', live = DEF.online.kind === 'live', coop = live && DEF.online.coop === true;
+    const big = turn ? L('Partie s živým soupeřem', 'Play a live opponent') : coop ? L('Hrajete spolu', 'Play together') : live ? L('Živá hra pro více hráčů', 'Live multiplayer') : L('Závod na stejném zadání', 'Race on the same puzzle');
+    const note = turn ? L('Pošli kód kamarádovi, nebo se přidej k otevřené hře.', 'Send a code to a friend or join an open game.') : live ? L(`${players_()} ${liveMax() <= 4 && liveMin() === liveMax() ? 'hráči' : 'hráčů'} naráz. Pošli kód kamarádům, nebo se přidej k otevřené hře.`, `${players_()} players at once. Send a code to friends or join an open game.`) : L('Až 8 hráčů, stejné zadání, kdo dřív vyřeší, vyhrává.', 'Up to 8 players on the same puzzle; first to solve wins.');
+    return card('k-online' + (DEF.onlineOnly ? ' k-wide' : ''), `
       <div class="k-card-h">${icon('users')}<span>Online</span><em class="k-live">${icon('dot', 'tiny')}${L('živě', 'live')}</em></div>
-      <b class="k-big">${turn ? L('Partie s živým soupeřem', 'Play a live opponent') : L('Závod na stejném zadání', 'Race on the same puzzle')}</b>
-      <span class="k-muted">${turn ? L('Pošli kód kamarádovi, nebo se přidej k otevřené hře.', 'Send a code to a friend or join an open game.') : L('Až 8 hráčů, stejné zadání, kdo dřív vyřeší, vyhrává.', 'Up to 8 players on the same puzzle; first to solve wins.')}</span>
-      ${turn ? (o.w + o.l + o.d ? `<span class="k-muted">${L('Výhry', 'Wins')} ${o.w} · ${L('prohry', 'losses')} ${o.l} · ${L('remízy', 'draws')} ${o.d}</span>` : '') : o.races ? `<span class="k-muted">${L('Závody', 'Races')} ${o.races} · ${L('vítězství', 'wins')} ${o.raceWins}</span>` : ''}
+      <b class="k-big">${big}</b>
+      <span class="k-muted">${note}</span>
+      ${turn ? (o.w + o.l + o.d ? `<span class="k-muted">${L('Výhry', 'Wins')} ${o.w} · ${L('prohry', 'losses')} ${o.l} · ${L('remízy', 'draws')} ${o.d}</span>` : '') : o.races ? `<span class="k-muted">${live ? L('Hry', 'Games') : L('Závody', 'Races')} ${o.races} · ${coop ? L('splněno', 'cleared') : L('vítězství', 'wins')} ${o.raceWins}</span>` : ''}
       <div class="k-row"><button class="k-btn primary" data-k="online">${L('Hrát online', 'Play online')}</button></div>`);
   }
 
@@ -809,7 +821,7 @@ const Kit = (() => {
       SOUND.ui(); saveNick(); $('#kCreate').disabled = true;
       const diff = turn ? 'online' : (document.querySelector('.k-chip.on') || {}).dataset?.diff || diffs[0].id;
       try {
-        const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: DEF.id, kind: DEF.online.kind, diff, nick: nick(), open: $('#kOpen').checked }) });
+        const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: DEF.id, kind: DEF.online.kind, diff, nick: nick(), open: $('#kOpen').checked, max: DEF.online.max, fast: !!DEF.online.fast, secret: DEF.online.secret }) });
         const body = await res.json(); if (!res.ok || !body.code) throw new Error(body.error || res.status);
         connect(body.code);
       } catch (e) { toast(L('Hru se nepodařilo založit', 'Could not create the game')); if ($('#kCreate')) $('#kCreate').disabled = false; }
@@ -822,7 +834,7 @@ const Kit = (() => {
       try {
         const { rooms } = await (await fetch(`${API}?game=${DEF.id}`)).json();
         if (view !== 'online') return;
-        $('#kRooms').innerHTML = rooms.length ? rooms.map(r => `<button class="k-room" data-code="${r.code}"><b>${esc(r.host)}</b><span>${r.kind === 'race' ? diffName(r.diff) : L('čeká na soupeře', 'waiting for an opponent')}</span><em>${icon('users', 'tiny')} ${r.players}/${r.max}</em></button>`).join('')
+        $('#kRooms').innerHTML = rooms.length ? rooms.map(r => `<button class="k-room" data-code="${r.code}"><b>${esc(r.host)}</b><span>${r.kind !== 'turn' ? diffName(r.diff) : L('čeká na soupeře', 'waiting for an opponent')}</span><em>${icon('users', 'tiny')} ${r.players}/${r.max}</em></button>`).join('')
           : `<span class="k-muted">${L('Teď nikdo nečeká. Založ hru a pošli kód.', 'Nobody is waiting right now. Create a game and share the code.')}</span>`;
         for (const b of document.querySelectorAll('.k-room')) b.onclick = () => { SOUND.ui(); saveNick(); connect(b.dataset.code); };
       } catch (e) { if ($('#kRooms')) $('#kRooms').innerHTML = `<span class="k-muted">${L('Seznam teď není dostupný.', 'The list is not available right now.')}</span>`; }
@@ -835,7 +847,7 @@ const Kit = (() => {
   function connect(code) {
     if (ON.ws && ON.code === code) return roomView();
     disconnect();
-    Object.assign(ON, { code, meta: null, me: null, seat: null, players: [], round: null, chat: [], retry: 0, applied: 0, counted: -1, unread: 0, rematch: [], drawFrom: null });
+    Object.assign(ON, { code, meta: null, me: null, seat: null, players: [], round: null, chat: [], retry: 0, applied: 0, counted: -1, unread: 0, rematch: [], drawFrom: null, acts: [], liveN: 0, firstDone: 0, role: null, deal: null });
     try { history.replaceState(null, '', `?duel=${code}`); } catch (e) { /* bez historie */ }
     roomView();
     open_();
@@ -843,16 +855,25 @@ const Kit = (() => {
   function open_() {
     const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}${API}/${ON.code}/ws`);
     ON.ws = ws;
-    ws.onopen = () => { ws.send(JSON.stringify({ t: 'hello', pid: pid(), nick: nick() })); };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } if (ws === ON.ws) onMessage(m); };
-    ws.onclose = ev => {
-      if (ws !== ON.ws) return;
-      ON.ws = null;
-      if (ev.code === 4000 || !ON.code) return;
-      if (!ON.meta && ON.retry >= 2) { toast(L('Hra s tímto kódem neexistuje', 'No game with this code')); leaveRoom(); return; }
-      ON.retry++; bar();
-      setTimeout(() => { if (ON.code && !ON.ws) open_(); }, Math.min(8000, 400 * 2 ** ON.retry));
-    };
+    ws.onopen = () => { ws.send(JSON.stringify({ t: 'hello', pid: pid(), nick: nick() })); ws.beat = setInterval(() => beat(ws), 5000); };
+    ws.onmessage = e => { if (e.data === 'pong') { ws.wait = 0; return; } let m; try { m = JSON.parse(e.data); } catch (err) { return; } if (ws === ON.ws) onMessage(m); };
+    ws.onclose = ev => lost(ws, ev.code);
+  }
+  // Telefon v kapse nechá spojení napůl otevřené: bez odpovědi na ping se připojí znovu.
+  function beat(ws) {
+    if (ws !== ON.ws || ws.readyState !== 1) { clearInterval(ws.beat); return; }
+    if (ws.wait && Date.now() - ws.wait > 6000) { ws.onclose = null; clearInterval(ws.beat); try { ws.close(); } catch (e) { /* zavřeno */ } lost(ws, 1006); return; }
+    if (!ws.wait) { ws.wait = Date.now(); try { ws.send('ping'); } catch (e) { /* zavřeno */ } }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ON.ws) { ON.ws.wait = 0; beat(ON.ws); } });
+  function lost(ws, code) {
+    clearInterval(ws.beat);
+    if (ws !== ON.ws) return;
+    ON.ws = null;
+    if (code === 4000 || !ON.code) return;
+    if (!ON.meta && ON.retry >= 2) { toast(L('Hra s tímto kódem neexistuje', 'No game with this code')); leaveRoom(); return; }
+    ON.retry++; bar();
+    setTimeout(() => { if (ON.code && !ON.ws) open_(); }, Math.min(8000, 400 * 2 ** ON.retry));
   }
   function send(m) { if (ON.ws && ON.ws.readyState === 1) { ON.ws.send(JSON.stringify(m)); return true; } return false; }
   function disconnect() { const ws = ON.ws; ON.ws = null; if (ws) try { ws.close(1000); } catch (e) { /* zavřeno */ } }
@@ -868,6 +889,7 @@ const Kit = (() => {
       case 'welcome': {
         const fresh = !ON.meta || ON.round?.n !== m.round.n;
         Object.assign(ON, { me: m.you, seat: m.seat, meta: m.meta, round: m.round, players: m.players, chat: m.chat, offset: m.now - Date.now(), retry: 0, rematch: m.round.rematch || [], drawFrom: m.round.drawOffer });
+        if (m.meta.kind === 'live') { ON.acts = Array.isArray(m.acts) ? m.acts : []; if (fresh) ON.liveN = 0; if (!fresh && isOnline()) feedActs(); }
         if (isOnline() && !fresh && ON.applied !== m.round.moves.length && ON.meta.kind === 'turn') { openOnline(); return; }
         route(fresh);
         break;
@@ -895,15 +917,28 @@ const Kit = (() => {
       case 'rematch': ON.rematch = m.seats; if (!m.seats.includes(ON.seat)) toast(L('Soupeř chce odvetu', 'Your opponent wants a rematch')); resultButtons(); break;
       case 'over':
         if (ON.round) ON.round.over = { winner: m.winner, why: m.why };
-        if (ON.meta.kind === 'race') raceOver(); else if (isOnline() && view === 'play') turnOver(); else if (view === 'room') roomView();
+        if (ON.meta.kind !== 'turn') raceOver(); else if (isOnline() && view === 'play') turnOver(); else if (view === 'room') roomView();
         break;
       case 'round': {
-        ON.offset = m.now - Date.now(); ON.round = m.round; ON.rematch = []; ON.drawFrom = null;
+        ON.offset = m.now - Date.now(); ON.round = m.round; ON.rematch = []; ON.drawFrom = null; ON.acts = []; ON.liveN = 0; ON.firstDone = 0; ON.role = null; ON.deal = null;
         closeModal(); route(true);
         break;
       }
       case 'prog': if (ON.round && ON.round.results[m.id]) { ON.round.results[m.id].p = m.p; raceBar(); if ($('#kStand')) $('#kStand').innerHTML = standingsHtml(); } break;
-      case 'done': if (ON.round) { ON.round.results[m.id] = m.r; raceBar(); standingsUi(); } break;
+      case 'done': if (ON.round) { ON.round.results[m.id] = m.r; if (!ON.firstDone) ON.firstDone = Date.now(); raceBar(); standingsUi(); } break;
+      // Tajné živé hry: vlastní role (jen moje) a na konci karty všech.
+      case 'role': ON.role = { card: m.card, team: m.team, mates: m.mates || [] }; { const net = inst && inst.net; if (isOnline() && net && net.live && net.onRole) try { net.onRole(ON.role); } catch (e) { console.error(e); } } break;
+      case 'deal': ON.deal = { cards: m.cards, team: m.team }; { const net = inst && inst.net; if (isOnline() && net && net.live && net.onDeal) try { net.onDeal(ON.deal); } catch (e) { console.error(e); } } break;
+      case 'act': {
+        if (!ON.round || !isLive()) return;
+        if (m.n < ON.acts.length) return;
+        if (m.n > ON.acts.length) { disconnect(); open_(); return; } // díra v záznamu: znovu načíst celý
+        ON.acts.push({ n: m.n, id: m.id, a: m.a, at: m.at });
+        // hodiny serveru nikdy nejdou pozadu za posledním tahem
+        const lag = m.at - (serverNow() - (ON.round.startAt || 0)); if (lag > 0) ON.offset += lag;
+        feedActs();
+        break;
+      }
     }
   }
 
@@ -931,15 +966,16 @@ const Kit = (() => {
     const running = r && r.startAt && !r.over;
     let status = L('Připojuji…', 'Connecting…');
     if (m && turn) status = ON.seat == null ? L('Hra je obsazená.', 'This game is taken.') : ON.players.filter(p => p.seat != null).length < 2 ? L('Čeká se na soupeře. Pošli mu kód nebo odkaz.', 'Waiting for an opponent. Send them the code or the link.') : r.over ? L('Partie skončila.', 'The game is over.') : '';
-    if (m && !turn) status = running ? L('Probíhá kolo, přidáš se do dalšího.', 'A round is on; you join the next one.') : iHost ? L('Vyber obtížnost a odstartuj, až budou všichni.', 'Pick a difficulty and start when everyone is here.') : L('Čeká se na start od hostitele.', 'Waiting for the host to start.');
+    const few = m && m.kind === 'live' && ON.players.filter(p => p.online).length < liveMin();
+    if (m && !turn) status = running ? L('Probíhá kolo, přidáš se do dalšího.', 'A round is on; you join the next one.') : few ? L(`Hraje se aspoň ve ${liveMin()}. Pošli kód nebo odkaz kamarádům.`, `You need at least ${liveMin()} players. Send the code or the link to friends.`) : iHost ? L('Odstartuj, až budou všichni.', 'Start when everyone is here.') : L('Čeká se na start od hostitele.', 'Waiting for the host to start.');
     $('#kView').innerHTML = `<div class="k-page k-on">
       <div class="k-codebox"><span class="k-eyebrow">${L('Kód hry', 'Game code')}</span><b id="kRoomCode">${ON.code}</b><button class="k-btn" id="kShare">${icon('link')} ${L('Kopírovat odkaz', 'Copy link')}</button></div>
       <p class="k-muted k-status">${status}</p>
       <div class="k-grid">
-        ${card('', `<div class="k-card-h">${icon('users')}<span>${L('Hráči', 'Players')}</span><em>${ON.players.filter(p => p.online).length}${turn ? '/2' : '/8'}</em></div>
+        ${card('', `<div class="k-card-h">${icon('users')}<span>${L('Hráči', 'Players')}</span><em>${ON.players.filter(p => p.online).length}${turn ? '/2' : '/' + (m && m.max || 8)}</em></div>
           <ul class="k-plist">${ON.players.map(p => `<li class="${p.online ? '' : 'off'}">${turn && p.seat != null && r ? `<i class="k-side ${(p.seat === firstSeat()) ? 'w' : 'b'}"></i>` : icon(p.host ? 'crown' : 'user', 'tiny')}<b>${esc(p.nick)}</b>${p.id === ON.me ? `<small>${L('ty', 'you')}</small>` : ''}${p.online ? '' : `<small>${L('offline', 'offline')}</small>`}</li>`).join('')}</ul>
-          ${!turn && iHost && !running ? `<div class="k-chips">${onDiffs().map(d => `<button class="k-chip ${r && d.id === r.diff ? 'on' : ''}" data-diff="${d.id}">${d.name}</button>`).join('')}</div>
-            <div class="k-row"><button class="k-btn primary" id="kStart">${icon('play')} ${L('Odstartovat', 'Start')}</button></div>` : ''}
+          ${!turn && iHost && !running ? `<div class="k-chips" ${onDiffs().length < 2 ? 'hidden' : ''}>${onDiffs().map(d => `<button class="k-chip ${r && d.id === r.diff ? 'on' : ''}" data-diff="${d.id}">${d.name}</button>`).join('')}</div>
+            <div class="k-row"><button class="k-btn primary" id="kStart" ${few ? 'disabled' : ''}>${icon('play')} ${L('Odstartovat', 'Start')}</button></div>` : ''}
           ${turn && r && r.over && ON.seat != null ? `<div class="k-row"><button class="k-btn primary" id="kRematch" ${ON.rematch.includes(ON.seat) ? 'disabled' : ''}>${ON.rematch.includes(ON.seat) ? L('Čeká se na soupeře…', 'Waiting for the opponent…') : L('Odveta', 'Rematch')}</button></div>` : ''}
           ${!turn && r && r.startAt ? standingsHtml() : ''}`)}
         ${card('k-chatcard', chatHtml())}
@@ -1003,6 +1039,32 @@ const Kit = (() => {
     }, 30);
   }
 
+  // Živá hra: tahy jdou hře popořadě, každý právě jednou (i po znovupřipojení).
+  function feedActs() {
+    const net = inst && inst.net;
+    if (!isOnline() || !net || !net.live) return;
+    while (ON.liveN < ON.acts.length) { const a = ON.acts[ON.liveN++]; try { net.onAct && net.onAct(a); } catch (e) { console.error(e); } }
+  }
+  function liveNet(r) {
+    const names = Object.fromEntries(ON.players.map(p => [p.id, p.nick]));
+    const ids = Object.keys(r.results).sort();
+    ON.liveN = ON.acts.length;
+    return {
+      live: true, me: ON.me, startAt: r.startAt, seed: r.seed, coop: coopOf(r.diff),
+      players: ids.map(id => ({ id, nick: names[id] || '?' })),
+      acts: ON.acts.slice(),
+      now: () => serverNow() - r.startAt,
+      send(a) { return send({ t: 'act', a: String(a) }); },
+      onAct: null,
+      // tajné hry (online.secret): role, zapečetěné hodnoty a jejich otevření
+      get role() { return ON.role || null; },
+      get deal() { return ON.deal || null; },
+      seal(box, v) { return send({ t: 'seal', box: String(box), v: String(v) }); },
+      open(box) { return send({ t: 'open', box: String(box) }); },
+      onRole: null, onDeal: null,
+    };
+  }
+
   // Závod: odpočet do společného startu; hlavolam vznikne až po něm, čas běží od startu serveru.
   function countdown(puzzle) {
     const r = ON.round, board = $('#kBoard'); if (!board) return;
@@ -1013,7 +1075,9 @@ const Kit = (() => {
       const left = (r.startAt - serverNow()) / 1000;
       if (left <= 0) {
         clearInterval(ON.countT); board.innerHTML = '';
-        inst = DEF.create(board, puzzle, null, api, { diff: cur.diff, kind: 'online', key: ON.code, settings: SAVE.settings });
+        const net = isLive() ? liveNet(r) : undefined;
+        inst = DEF.create(board, puzzle, null, api, { diff: cur.diff, kind: 'online', key: ON.code, settings: SAVE.settings, net });
+        if (inst && net) { inst.net = net; feedActs(); }
         cur.time = Math.max(0, -left); timerOn = true; lastTick = performance.now(); SOUND.star(); raceBar(); return;
       }
       cover.innerHTML = `<b>${Math.ceil(left)}</b><span>${L('Všichni mají stejné zadání', 'Everyone has the same puzzle')}</span>`;
@@ -1024,7 +1088,7 @@ const Kit = (() => {
   // Lišta nad plochou: hráči, spojení, remíza, chat.
   function bar() {
     const el = $('#kOnBar'); if (!el || !ON.meta) return;
-    if (ON.meta.kind === 'race') { raceBar(); return; }
+    if (ON.meta.kind !== 'turn') { raceBar(); return; }
     const o = opp(), side = mySide(), gone = o && !o.online && ON.offline[o.id];
     const r = ON.round, toMove = r && !r.over ? (((r.n + ON.applied) % 2) === ON.seat) : false;
     el.innerHTML = `<div class="k-vs"><span class="${toMove ? 'turn' : ''}"><i class="k-side ${side > 0 ? 'w' : 'b'}"></i><b>${esc(nick())}</b></span><em>vs</em><span class="${!toMove && r && !r.over ? 'turn' : ''} ${o && !o.online ? 'off' : ''}"><i class="k-side ${side > 0 ? 'b' : 'w'}"></i><b>${esc(o ? o.nick : '?')}</b>${o && !o.online ? `<small>${L('offline', 'offline')}</small>` : ''}</span></div>
@@ -1043,22 +1107,25 @@ const Kit = (() => {
     bar();
   }
   function raceBar() {
-    const el = $('#kOnBar'); if (!el || !ON.round || ON.meta.kind !== 'race') return;
+    const el = $('#kOnBar'); if (!el || !ON.round || ON.meta.kind === 'turn') return;
     const res = ON.round.results, names = Object.fromEntries(ON.players.map(p => [p.id, p]));
+    // živé hry mají skóre ve vlastní liště, nahoře zůstane jen spojení a chat
+    el.classList.toggle('live', isLive());
+    if (isLive()) { el.innerHTML = `<div class="k-onacts">${ON.ws ? '' : `<span class="k-muted">${L('Připojuji…', 'Reconnecting…')}</span>`}<button class="k-btn" id="kChatBtn">${icon('chat')}${ON.unread ? `<sup>${ON.unread}</sup>` : ''}</button></div>`; $('#kChatBtn').onclick = toggleChat; return; }
     el.innerHTML = `<div class="k-race">${Object.entries(res).map(([id, x]) => `<div class="${id === ON.me ? 'me' : ''} ${x.time != null ? (x.ok ? 'ok' : 'out') : ''}"><b>${esc((names[id] || {}).nick || '?')}</b><i><u style="width:${Math.round(x.p * 100)}%"></u></i><small>${x.time != null ? (x.ok ? fmtTime(x.time / 1000) : L('mimo', 'out')) : Math.round(x.p * 100) + ' %'}</small></div>`).join('')}</div>
       <div class="k-onacts">${ON.ws ? '' : `<span class="k-muted">${L('Připojuji…', 'Reconnecting…')}</span>`}<button class="k-btn" id="kChatBtn">${icon('chat')}${ON.unread ? `<sup>${ON.unread}</sup>` : ''}</button></div>`;
     $('#kChatBtn').onclick = toggleChat;
   }
   // Průběh závodu posílá kit sám (nejvýš jednou za sekundu, jen při změně).
   function raceTick() {
-    if (!isOnline() || ON.meta?.kind !== 'race' || !inst || !inst.progress || !timerOn) return;
+    if (!isOnline() || !ON.meta || ON.meta.kind === 'turn' || !inst || !inst.progress || !timerOn) return;
     let p = 0; try { p = Math.max(0, Math.min(0.99, +inst.progress() || 0)); } catch (e) { return; }
     if (Math.abs(p - ON.prog) >= 0.01 && Date.now() - ON.progAt > 900) { ON.prog = p; ON.progAt = Date.now(); send({ t: 'prog', p }); }
   }
 
   function onlineSolved(extra) {
     timerOn = false;
-    if (ON.meta.kind !== 'race') return;
+    if (ON.meta.kind === 'turn') return;
     const c = cur, dr = diffIndex(c.diff);
     SAVE.stats.solved++; const xp = [12, 22, 36, 56, 80][dr] || 20; SAVE.xp += xp;
     questProgress({ solved: true, game: DEF.id, daily: false, diffRank: dr, perfect: !c.mistakes && !c.hints, stars: 0 });
@@ -1069,23 +1136,35 @@ const Kit = (() => {
   }
   function onlineFailed(extra) {
     timerOn = false;
-    if (ON.meta.kind !== 'race') return;
+    if (ON.meta.kind === 'turn') return;
     send({ t: 'done', ok: false, mistakes: cur.mistakes, score: extra && extra.score != null ? Math.round(extra.score) : undefined });
     SOUND.error();
     standingsModal(extra && extra.title || L('Konec', 'Out'), '');
   }
+  const liveScore = x => (x.time != null ? x.score || 0 : -1);
   function standingsHtml() {
     const r = ON.round, names = Object.fromEntries(ON.players.map(p => [p.id, p.nick]));
+    if (isLive()) {
+      const order = Object.entries(r.results).sort(([, a], [, b]) => liveScore(b) - liveScore(a));
+      const unit = unitOf(r.diff) || L('b.', 'pts');
+      if (coopOf(r.diff)) {
+        const team = Math.max(0, ...Object.values(r.results).map(liveScore));
+        return `<p class="k-team"><span>${L('Tým', 'Team')}</span><b>${fmtNum(team)}</b><small>${unit}</small></p><ol class="k-stand coop">${order.map(([id, x]) => `<li class="${id === ON.me ? 'me' : ''}"><b>${esc(names[id] || '?')}</b><span>${x.time != null ? icon('check', 'tiny') : '…'}</span></li>`).join('')}</ol>`;
+      }
+      return `<ol class="k-stand">${order.map(([id, x]) => `<li class="${id === ON.me ? 'me' : ''}"><b>${esc(names[id] || '?')}</b><span>${x.time != null ? `${fmtNum(x.score || 0)} ${unit}` : '…'}</span></li>`).join('')}</ol>`;
+    }
     const rank = x => (x.ok ? 0 : x.time != null ? 2 : 1);
     const order = Object.entries(r.results).sort(([, a], [, b]) => rank(a) - rank(b) || (a.ok && b.ok ? a.time - b.time : b.p - a.p));
     return `<ol class="k-stand">${order.map(([id, x]) => `<li class="${id === ON.me ? 'me' : ''}"><b>${esc(names[id] || '?')}</b><span>${x.time != null ? (x.ok ? fmtTime(x.time / 1000) : L('mimo', 'out')) : `${Math.round(x.p * 100)} %`}</span></li>`).join('')}</ol>`;
   }
   function standingsModal(title, gains) {
     const r = ON.round, host = ON.players.find(p => p.host), iHost = host && host.id === ON.me;
-    modal(`<div class="k-result"><span class="k-eyebrow">${L('Závod', 'Race')} · ${diffName(r.diff)}</span><h2 class="${r.results[ON.me] && r.results[ON.me].ok === false ? 'lose' : ''}">${title}</h2>
+    const live = isLive(), canNext = iHost && (r.over || (live && ON.firstDone && Date.now() - ON.firstDone > 5500));
+    if (live && iHost && !r.over && !canNext) { clearTimeout(ON.nextT); ON.nextT = setTimeout(() => { if (ON.round === r && $('#kStand') && !r.over) standingsModal(title, gains); }, 5600 - (ON.firstDone ? Date.now() - ON.firstDone : 0)); }
+    modal(`<div class="k-result"><span class="k-eyebrow">${live ? 'Online' : L('Závod', 'Race')}${onDiffs().length > 1 ? ' · ' + diffName(r.diff) : ''}</span><h2 class="${r.results[ON.me] && r.results[ON.me].ok === false ? 'lose' : ''}">${title}</h2>
       ${gains ? `<div class="k-gains"><span>${gains}</span></div>` : ''}
       <div id="kStand">${standingsHtml()}</div><p class="k-muted" id="kStandNote">${r.over ? '' : L('Čeká se na ostatní…', 'Waiting for the others…')}</p>
-      <div class="k-row">${r.over && iHost ? `<button class="k-btn primary" id="kNextRound">${L('Další kolo', 'Next round')}</button>` : ''}<button class="k-btn ghost" id="kHome">${L('Do místnosti', 'Back to the room')}</button></div></div>`);
+      <div class="k-row">${canNext ? `<button class="k-btn primary" id="kNextRound">${L('Další kolo', 'Next round')}</button>` : ''}<button class="k-btn ghost" id="kHome">${L('Do místnosti', 'Back to the room')}</button></div></div>`);
     $('#kHome').onclick = () => { SOUND.ui(); closeModal(); roomView(); };
     if ($('#kNextRound')) $('#kNextRound').onclick = () => { SOUND.ui(); send({ t: 'start', diff: r.diff }); };
   }
@@ -1099,11 +1178,12 @@ const Kit = (() => {
     ON.counted = r.n;
     const o = onStats(); o.races++;
     const first = Object.entries(res).filter(([, x]) => x.ok).sort(([, a], [, b]) => a.time - b.time)[0];
-    const won = first && first[0] === ON.me && Object.keys(res).length > 1;
+    const many = Object.keys(res).length > 1, top = Math.max(0, ...Object.values(res).map(liveScore));
+    const won = isLive() ? (coopOf(r.diff) ? !!mine.ok && top > 0 : many && top > 0 && liveScore(mine) === top) : first && first[0] === ON.me && many;
     if (won) { o.raceWins++; lbSet('online:wins', o.raceWins); SAVE.xp += 25; META.shards += 10; saveMeta(); }
     persist(); shardsUi();
     if (mine.time == null) { timerOn = false; }
-    standingsModal(won ? L('Vítězství!', 'You won!') : mine.ok ? L('Závod skončil', 'Race over') : L('Konec závodu', 'Race over'), won ? `+25 XP · +10 ${icon('gem', 'tiny')}` : '');
+    standingsModal(isLive() ? (coopOf(r.diff) ? (won ? L('Výborně, týme!', 'Well done, team!') : L('Konec hry', 'Game over')) : won ? L('Vítězství!', 'You won!') : L('Konec hry', 'Game over')) : won ? L('Vítězství!', 'You won!') : mine.ok ? L('Závod skončil', 'Race over') : L('Konec závodu', 'Race over'), won ? `+25 XP · +10 ${icon('gem', 'tiny')}` : '');
     if (won) { SOUND.win(); burst(innerWidth / 2, innerHeight / 3, 90); }
   }
 
@@ -1173,6 +1253,7 @@ const Kit = (() => {
 
   // ── Start ──
   function game(def) {
+    if (def.onlineOnly) Object.assign(def, { daily: false, path: false, quests: false, free: false });
     DEF = def;
     W = WORDS[def.wording] || WORDS.solve;
     SAVE = loadSave();

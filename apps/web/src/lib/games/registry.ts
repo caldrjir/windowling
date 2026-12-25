@@ -20,8 +20,9 @@ export type GameGroup = 'action' | 'puzzle';
  * Genres in the library under the featured games, in order. A game names its category;
  * new genres get an entry here.
  */
-export type GameCategory = 'duo' | 'logic' | 'arcade' | 'strategy' | 'board' | 'relax';
+export type GameCategory = 'party' | 'duo' | 'logic' | 'arcade' | 'strategy' | 'board' | 'relax';
 export const CATEGORIES: { id: GameCategory; title: [string, string] }[] = [
+	{ id: 'party', title: ['Jen online s partou', 'Online with friends'] },
 	{ id: 'duo', title: ['Pro dva hráče', 'Two players'] },
 	{ id: 'logic', title: ['Logické hlavolamy', 'Logic puzzles'] },
 	{ id: 'arcade', title: ['Arkádové', 'Arcade'] },
@@ -47,8 +48,11 @@ export interface Game extends GameTexts {
 	statsKey: string;
 	/** Needs mouse + keyboard: phones and tablets cannot launch it. */
 	desktopOnly?: boolean;
-	/** Online play: live turn-based games, races on the same puzzle, or shared worlds. */
-	online?: 'turn' | 'race' | 'world';
+	/**
+	 * Online play: live turn-based games, races on the same puzzle, shared worlds, or live
+	 * games for 2-8 players (online only, real time, some cooperative).
+	 */
+	online?: 'turn' | 'race' | 'world' | 'live';
 	/** The leaderboard the center shows (puzzles: today's daily puzzle). */
 	record?: { board: string; label: [string, string] };
 	cover(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void;
@@ -63,17 +67,17 @@ const ACTION_GAMES: Game[] = [
 		description:
 			'Neonový roguelite bullet-heaven. Skládej ničivé kombinace zbraní, objevuj tajné evoluce, porážej bossy a probojuj se pěti sektory až do Srdce prázdnoty. Každá smrt tě posílí.',
 		genres: ['Roguelite', 'Akce', 'Bullet heaven'],
-		features: ['22 zbraní a evolucí', '9 pilotů', '9 sektorů × 10 Overdrive', '47 úspěchů'],
+		features: ['28 zbraní a evolucí', '9 pilotů', '12 sektorů × 10 Overdrive', '56 úspěchů'],
 		en: {
 			tagline: 'Survive the endless onslaught of the void.',
 			description:
 				'A neon roguelite bullet heaven. Build devastating weapon combos, uncover secret evolutions, defeat bosses and fight your way through five sectors to the Heart of the Void. Every death makes you stronger.',
 			genres: ['Roguelite', 'Action', 'Bullet heaven'],
 			features: [
-				'22 weapons & evolutions',
+				'28 weapons & evolutions',
 				'9 pilots',
-				'9 sectors × 10 Overdrive',
-				'47 achievements',
+				'12 sectors × 10 Overdrive',
+				'56 achievements',
 			],
 		},
 		statLabels: {

@@ -58,7 +58,9 @@ Shipped as static assets, untouched by the build. The contract with the hub is b
 
 Games must work on phones too: VOIDBORN reads touch input (a floating stick anywhere on the
 play field + a dash button, in `js/main.js` `Input`) next to keyboard and gamepad; its logic,
-balance and save format are unchanged.
+balance and save format are unchanged. It is also being prepared for the app stores: safe areas,
+the Back button, haptics and the PWA manifest live in `js/platform.js` (see
+[voidborn-mobile.md](voidborn-mobile.md)).
 
 ### Site gate - `apps/web/src/worker`
 
@@ -81,6 +83,20 @@ hub polls it every 15 s. The visitor id is upserted into the `visitor` table (fi
 the account once signed in), so the response also carries `site`: people online now (distinct
 account, else browser), visitors in the last 30 days and in total, and the number of accounts.
 No personal data beyond the user link; presence rows live for a minute.
+
+### Full screen - `static/games/fullscreen.js`
+
+Every game page loads `fullscreen.js` (after `music.js`). Any element with `data-gcfull`
+toggles full screen: the puzzle kit puts one in its top bar, VOIDBORN, STARSPIRE and DRIFTWOOD in
+their settings, Vesnička next to its sound button. `GCFull.mode` says what the button does:
+
+- `api`: the Fullscreen API on the whole page (Android, desktop, iPad). Turned on, it follows the
+  player to the next game in the same tab (`sessionStorage` `gamecenter.fullscreen`): a new page
+  starts in a window and switches back on the first tap, since browsers require a user gesture.
+- `home`: iPhone Safari has full screen only for videos, so the button explains Add to Home
+  Screen; the script adds the hub's manifest and Apple app tags to the game page, so the icon
+  opens the whole Game Center as an app without the browser bars.
+- `null`: already running as an app (`display-mode: standalone|fullscreen`), no button.
 
 ### Background music - `static/games/music.js`
 
@@ -528,11 +544,27 @@ from the wall clock (`floor(now / 5 min) % 4`), so all players share them. `Econ
 ranks every purchase by payback time (average income over the four seasons in closed form);
 the ⚡ best-buy button and the steward (bought for legends, which are then spent; the
 chronicle counts legends earned in total) both use it, and the steward also buys while the
-player is away (`Econ.offline` steps through the time in up to 240 slices). The save's `lb`
+player is away (`Econ.offline` steps through the time in up to 240 slices). Prices follow the
+number of purchases (`buys`, ×1.15 each), not of units: every mastery (`MILESTONES`, generated
+from `MS_GAPS`, the purchases between two masteries, growing to 100 so that income cannot outrun
+prices) doubles a trade's output and the units one purchase brings (twins: 1, 2, 4, 8…). Every
+trade lifts all trades below it (`Econ.help`/`Econ.syn`). Spirit (`elan`, max 100, refills
+with time, also while away) pays for the hourglass (15 minutes of current income) and the
+harvest rush (×5 spells); spells of one kind multiply. The family tree (`TREE`, bought with
+legends like the steward) adds income multipliers and helpers that buy the first trades when a
+purchase costs at most 10 % of the purse (`Econ.autoBuy`, also while away). `Econ.load` merges
+every save onto `fresh()`: an older save without `buys` gets `buysFor(0, owned)` per trade, and
+`fin()` keeps every amount finite (≤ 10^300), so no NaN or Infinity reaches the screen. The save's `lb`
 holds the leaderboard values: legends on `best:score` and `free:<category>:score` for fortune,
 best income and apprentices (as log10 × 1000), buildings, creatures, taps, generations and
 achievements (values are capped below the server's 10^10).
 `NEWS` in `data.js` feeds the "what's new" popover, shown once per version (`seen.news`).
+The game has an ending: handing the village over from generation `WIN_GEN` (65) on is the last
+handover (`Econ.finale`/`Econ.win`: the legends are added, the village stays as it is and `won`
+is saved). A window that cannot be dismissed offers a break or starting over (with a
+confirmation). The break (`Econ.rest`, `paused`) marks every achievement, tree branch and upgrade
+as done and every trade as built; while `won` is set nothing earns, buys or spawns, and the
+village and stats stay to look at until the village is deleted.
 
 The guild (`CECH` in `data.js`, `S.cech` in the save) is a chain of generators: each of the
 8 ranks trains the rank below (`a` amounts with fractions, `b` bought, which sets prices and
@@ -551,7 +583,7 @@ grows with the chronicle.
 
 Every puzzle can be played online, served by the Worker entry like DRIFTWOOD multiplayer.
 
-- `DuelRoom` (SQLite-backed Durable Object, one per room, 5-letter code). Two kinds:
+- `DuelRoom` (SQLite-backed Durable Object, one per room, 5-letter code). Three kinds:
   - **turn** (Šachy, Piškvorky, Tanky, Červíci, Dáma, Lodě, Člověče, Osadníci): two seats, the room keeps the move list and accepts a move
     only from the seat to move (`seatToMove`: colours swap every round). It also records the
     result (game end reported by the clients, resignation, draw by agreement, or a win claimed
@@ -563,6 +595,46 @@ Every puzzle can be played online, served by the Worker entry like DRIFTWOOD mul
     A player is identified by a private per-browser id (`gamecenter.pid`), so a reload or a
     dropped connection rejoins the same seat. Chat keeps the last 30 lines. An empty room
     deletes itself after a day (alarm).
+  - **live** (Postřeh, Součty, Paprsky, Kresli a hádej; online-only games for 2-8 players): a race round plus an
+    ordered act log. The room numbers every `act`, stamps it with its own clock (`at`, ms since the
+    start, never decreasing) and sends it to everybody, the sender included. Acts live in the SQLite
+    table `acts` (one round at a time); a player that joins or reloads mid-round gets the whole log in
+    `welcome`. The room also logs `~on` / `~off` when a participant comes back or leaves (clients cannot
+    send `~`), so games can react to it deterministically. Limits: 25 ms between one player's acts, 800
+    per player and 4000 per round. The first `done` seals the log; the host may start the next round
+    5 s later even if a sleeping phone never reports. At least 2 players start a round.
+    Clients (`static/games/puzzle-kit/live.js`) run the game as a pure function of the log
+    (`init` + `apply(state, act)`), time-based rules use `act.at`, so everybody sees the same state;
+    each player reports their own score, and co-op games (`online.coop`) report the team score.
+    Kresli a hádej streams the drawing as acts (stroke chunks of up to 40 points, 0..4095 per
+    coordinate in two base64 characters, each chunk keyed and starting at the previous chunk's last
+    point, so a resent duplicate is dropped and a lost one leaves a straight line); it creates its room
+    with `fast: true` for the higher act limits. Guesses are acts too, with diacritics escaped to fit the
+    act alphabet.
+    `online.coop` and `online.unit` may be functions of the round's diff when a game has both a versus
+    and a co-op mode (Věž z kostek). Věž z kostek is turn based on this log: a drop act runs a
+    deterministic rigid-body simulation (`static/games/vez/physics.js`: only + - * / and `Math.sqrt`,
+    no trigonometry, fixed iteration order) to rest, and carries a hash of the state it was sent from,
+    so a client whose tower diverged notices it.
+  - **live, fast** (action games: Světelné stopy, Sumo aréna, Vzdušný hokej, Barevná bitva, Tankový souboj, Obrana jádra, Panika na lodi, Dva na laně, Bašty, Minigolf, Bláznivá kuchyně): the same room created with `fast: true`
+    (4000 acts per player, 16000 per round) and `max` players. An act is an input,
+    `<tick base36>.<input>`; clients run a fixed-tick (30 Hz) integer-only simulation
+    (`static/games/puzzle-kit/action.js`): an input applies at its proposed tick clamped to
+    `[tick(at), tick(at) + 8]`, remote inputs are predicted (held) and late ones trigger a rollback
+    to a stored snapshot and a re-simulation. `KitAction.replay` re-runs a log without the network
+    (Node tests and the e2e consistency check). Touch controls live in `puzzle-kit/touch.js`.
+    The room keeps the act counters in memory (rebuilt from SQL after a wake), so an act costs one insert.
+  - **live, secret** (Sabotér): a live room created with `secret` (the hidden team's size by player
+    count, from `online.secret`). Nothing hidden may come from the public seed or the act log, so the
+    room keeps it (storage key `secret`, never in `round`): at the start it deals a random card to every
+    player (`crypto.getRandomValues`) and sends each only their own `role` (the team also learns its
+    mates; resent on `welcome`). Sealed boxes (`seal { box, v }`): one value per player, the log shows
+    `~s.<box>` from the sealer; only the team may seal a value starting with `x`. The room opens a box
+    once more than half of the players still in the game (online, not voted out) ask (`open`), with the
+    values sorted (`~o.<box>.<a,b>`), so nobody learns who sealed what. Vote boxes (`v…`) open with
+    `<voter>:<target>`, and a target with more than half of those players' votes is out: `~r.<id>.<1|0>`
+    (team or not) comes right before the `~o`. The log is sealed only when most players have reported
+    the end, and then the room sends every card (`deal`).
 - `DuelLobby` (one instance): open rooms waiting for players, per game.
 - `api.ts`: `GET /api/duel/rooms?game=<id>`, `POST /api/duel/rooms`,
   `GET /api/duel/rooms/:code`, `GET /api/duel/rooms/:code/ws` (same-origin only).
@@ -618,6 +690,10 @@ Signed-in players keep their progress in their account; anonymous play is unchan
   asking player's place and the count. `GET /api/scores?game&player=<nickname>` returns all
   boards of one player in a game (Vesnička compares two players with it). Shown in every puzzle (Žebříčky, and from the result of a
   daily or level) and in the center for the selected game (record board or play time).
+- `GET /api/rarity?game=voidborn` is public and cached for 5 minutes: how many signed-in players
+  have each achievement, counted in SQL from their cloud saves (`keyCounts`: the properties of
+  `achievements` in `voidborn.save.v1`; saves that are not valid JSON are skipped). VOIDBORN groups
+  its achievements by rarity from it (by difficulty while fewer than 10 players have the game).
 
 ## Future: multiplayer
 
@@ -626,20 +702,21 @@ Signed-in players keep their progress in their account; anonymous play is unchan
 
 ## Decisions log
 
-| Date       | Decision                                                | Why                                                                                         |
-| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 2026-10-04 | SvelteKit 2.x, TypeScript 5.9                           | Better Auth and tooling support.                                                            |
-| 2026-10-04 | postgres.js over TCP, not Neon HTTP driver              | Works with Docker, Neon, Hyperdrive, any Postgres; real transactions; no lock-in.           |
-| 2026-10-04 | E2E runs the built Worker in workerd (`wrangler dev`)   | Tests the real production runtime.                                                          |
-| 2026-10-04 | Hyperdrive in front of Neon, caching disabled           | Direct Worker→Neon TCP timed out; cached reads would be stale.                              |
-| 2026-10-22 | Life simulation replaced by Windowling Game Center      | Product pivot; DB wiped, old packages removed (history in git).                             |
-| 2026-10-22 | Hub in SvelteKit, games as untouched static pages       | Server-only secrets and a path to DB/multiplayer, without rewriting games.                  |
-| 2026-10-22 | Google-only Better Auth, no anonymous users             | Anonymous play needs no account; localStorage holds progress until cloud saves.             |
-| 2026-10-22 | One shared site password in the Worker entry            | Invite-only for now; must also cover static games, which bypass SvelteKit hooks.            |
-| 2026-10-22 | Kill-switch service worker instead of a caching one     | Old SW would keep serving the removed app; games have no versioned assets for precaching.   |
-| 2026-10-22 | DRIFTWOOD multiplayer in Durable Objects (Worker entry) | WebSockets need a DO; SQLite-backed DOs are on the free plan; no DB needed for world state. |
-| 2026-10-23 | Puzzle games on one shared static kit                   | Daily/streak/levels/quests once for all puzzles; games stay static and self-contained.      |
-| 2026-10-23 | Online puzzles: one generic room DO for turns and races | One server for 13 games; the room enforces turn order and timing, the games keep rules.     |
-| 2026-10-23 | Cloud saves mirror localStorage keys, newest write wins | Games stay untouched; one generic sync script for all games; per-key time stamps.           |
-| 2026-11-04 | HOLLOW SUN on PlayCanvas, vendored like Three.js        | Engine chosen in the GDD (D09); no build step, self-contained static game, MIT licence.     |
-| 2026-10-23 | Leaderboards per comparable board only                  | Fair rankings: same daily puzzle, same level, same rules; client-reported, range-checked.   |
+| Date       | Decision                                                | Why                                                                                                |
+| ---------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 2026-10-04 | SvelteKit 2.x, TypeScript 5.9                           | Better Auth and tooling support.                                                                   |
+| 2026-10-04 | postgres.js over TCP, not Neon HTTP driver              | Works with Docker, Neon, Hyperdrive, any Postgres; real transactions; no lock-in.                  |
+| 2026-10-04 | E2E runs the built Worker in workerd (`wrangler dev`)   | Tests the real production runtime.                                                                 |
+| 2026-10-04 | Hyperdrive in front of Neon, caching disabled           | Direct Worker→Neon TCP timed out; cached reads would be stale.                                     |
+| 2026-10-22 | Life simulation replaced by Windowling Game Center      | Product pivot; DB wiped, old packages removed (history in git).                                    |
+| 2026-10-22 | Hub in SvelteKit, games as untouched static pages       | Server-only secrets and a path to DB/multiplayer, without rewriting games.                         |
+| 2026-10-22 | Google-only Better Auth, no anonymous users             | Anonymous play needs no account; localStorage holds progress until cloud saves.                    |
+| 2026-10-22 | One shared site password in the Worker entry            | Invite-only for now; must also cover static games, which bypass SvelteKit hooks.                   |
+| 2026-10-22 | Kill-switch service worker instead of a caching one     | Old SW would keep serving the removed app; games have no versioned assets for precaching.          |
+| 2026-10-22 | DRIFTWOOD multiplayer in Durable Objects (Worker entry) | WebSockets need a DO; SQLite-backed DOs are on the free plan; no DB needed for world state.        |
+| 2026-10-23 | Puzzle games on one shared static kit                   | Daily/streak/levels/quests once for all puzzles; games stay static and self-contained.             |
+| 2026-12-24 | Live online games: an ordered act log, lockstep clients | Real-time and co-op games on the same room DO; no game rules on the server, same state everywhere. |
+| 2026-10-23 | Online puzzles: one generic room DO for turns and races | One server for 13 games; the room enforces turn order and timing, the games keep rules.            |
+| 2026-10-23 | Cloud saves mirror localStorage keys, newest write wins | Games stay untouched; one generic sync script for all games; per-key time stamps.                  |
+| 2026-11-04 | HOLLOW SUN on PlayCanvas, vendored like Three.js        | Engine chosen in the GDD (D09); no build step, self-contained static game, MIT licence.            |
+| 2026-10-23 | Leaderboards per comparable board only                  | Fair rankings: same daily puzzle, same level, same rules; client-reported, range-checked.          |

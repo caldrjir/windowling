@@ -3,6 +3,7 @@
 <head>
 <script src="../sync.js"></script>
 <script src="../music.js"></script>
+<script src="../fullscreen.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>VESNIČKA · Windowling</title>
@@ -21,6 +22,7 @@
     <div class="brand">VESNIČKA</div>
     <button class="season" id="season" type="button"></button>
     <button class="icon-btn" id="soundBtn" type="button"></button>
+    <button class="icon-btn" data-gcfull type="button" hidden><span class="gcf-i"></span></button>
   </header>
   <section class="scene" id="sceneBox">
     <canvas id="cv"></canvas>
@@ -33,7 +35,9 @@
     <button class="edge right" id="edgeR" type="button" hidden></button>
     <button class="news-btn" id="newsBtn" type="button" aria-expanded="false" aria-controls="news">🎁<span class="nl">Novinky</span><i class="dot" hidden></i></button>
     <div class="news" id="news" hidden></div>
+    <div class="powers" id="powers" hidden></div>
     <button class="quick" id="quick" type="button" hidden></button>
+    <button class="won-badge" id="wonBadge" type="button" hidden></button>
     <div class="hint" id="hint">👆</div>
     <div class="toasts" id="toasts" aria-live="polite"></div>
   </section>

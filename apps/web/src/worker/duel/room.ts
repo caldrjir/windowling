@@ -1,17 +1,30 @@
 /**
  * One online game of the puzzle shelf: a Durable Object with hibernatable WebSockets.
  * Turn rooms seat two players and keep the move list and the result; race rooms time up
- * to MAX_RACERS players on the same puzzle. A room left empty deletes itself after a day.
+ * to MAX_RACERS players on the same puzzle; live rooms are races with an ordered act log
+ * (SQLite table "acts", one round at a time) that every client replays in lockstep.
+ * A room left empty deletes itself after a day.
  */
 import { DurableObject } from 'cloudflare:workers';
 import {
 	CHAT_HISTORY,
+	ACT_GAP,
 	CLAIM_AFTER,
 	COUNTDOWN,
+	LIVE_MIN,
+	LIVE_NEXT_AFTER,
+	MAX_ACTS,
+	MAX_ACTS_FAST,
+	MAX_ACTS_PER_PLAYER,
+	MAX_ACTS_PER_PLAYER_FAST,
 	MAX_MOVES,
 	MAX_MOVES_SIZE,
+	MAX_BOXES,
 	MAX_RACERS,
+	deal,
+	openBox,
 	parseClientMessage,
+	sealValue,
 	seatToMove,
 	type ClientMessage,
 	type RaceResult,
@@ -50,6 +63,26 @@ interface Round {
 	/** Race: server time of the start, results by public player id. */
 	startAt: number | null;
 	results: Record<string, RaceResult>;
+	/** Live: server time of the first result; the act log is closed from then on. */
+	sealed?: number | null;
+}
+/** One action of a live round: number, public player id, the act, ms since the start. */
+interface Act {
+	n: number;
+	id: string;
+	a: string;
+	at: number;
+}
+/** Secret live rounds: hidden roles and sealed boxes (never in the broadcast round). */
+interface Secret {
+	round: number;
+	startAt: number;
+	/** Card per public player id; cards below `team` are the hidden team. */
+	cards: Record<string, number>;
+	team: number;
+	/** Public ids voted out. */
+	out: string[];
+	boxes: Record<string, { seals: Record<string, string>; asks: string[]; open: boolean }>;
 }
 interface ChatLine {
 	nick: string;
@@ -63,8 +96,32 @@ interface Attachment {
 
 const EXPIRE_AFTER = 24 * 3600_000;
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+const cryptoRandom = () => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
 
 export class DuelRoom extends DurableObject<DuelEnv> {
+	/** Live rooms: last act per private player id (in memory; a reset on hibernation is harmless). */
+	private lastAct = new Map<string, number>();
+	/**
+	 * Live rounds: the act log's counters, kept in memory so an act costs one insert (action
+	 * games send ~15 per second per player). Rebuilt from SQL after a wake or a new round.
+	 */
+	private log: {
+		round: number;
+		startAt: number;
+		next: number;
+		lastAt: number;
+		total: number;
+		own: Map<string, number>;
+	} | null = null;
+	/** The room's meta while a message is handled. */
+	private metaCache: RoomMeta | null = null;
+
+	constructor(ctx: DurableObjectState, env: DuelEnv) {
+		super(ctx, env);
+		// Clients ping to notice half-open sockets on phones; answered without waking the room.
+		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+	}
+
 	/** Creates the room once; false when the code is already taken. */
 	async create(meta: RoomMeta): Promise<boolean> {
 		if (await this.ctx.storage.get('meta')) return false;
@@ -116,6 +173,14 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		const players = await this.players();
 		const player = players[me.pid];
 		if (!player) return;
+		if (msg.t === 'act') {
+			await this.act(msg.a, player, me.pid);
+			return;
+		}
+		if (msg.t === 'seal' || msg.t === 'open') {
+			await this.sealed(msg, player);
+			return;
+		}
 		if (msg.t === 'chat') {
 			const now = Date.now();
 			if (now - player.lastChat < 400) return;
@@ -127,12 +192,16 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		const meta = await this.meta();
 		const round = await this.round();
 		if (!meta || !round) return;
+		this.metaCache = meta;
+		const wasSealed = round.sealed;
 		const changed =
 			meta.kind === 'turn'
 				? this.turn(msg, player, players, round)
-				: this.race(msg, player, players, round);
+				: this.race(msg, player, players, round, meta.kind);
 		if (changed) {
 			await this.ctx.storage.put('round', round);
+			if (meta.secret && msg.t === 'start') await this.deal(round, meta.secret, players);
+			if (meta.secret && round.sealed && !wasSealed) await this.reveal(round);
 			if (changed === 'lobby') await this.syncLobby();
 		}
 	}
@@ -232,19 +301,28 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		player: Player,
 		players: Record<string, Player>,
 		round: Round,
+		kind: RoomMeta['kind'],
 	): boolean | 'lobby' {
 		const now = Date.now();
 		const running = round.startAt !== null && !round.over;
 		const mine = round.results[player.id];
+		const live = kind === 'live';
 		switch (msg.t) {
 			case 'start': {
-				if (running || this.hostId(players) !== player.id) return false;
+				if (this.hostId(players) !== player.id) return false;
+				// A live round can hang on a phone that sleeps with its socket open: the host
+				// may move on a while after the first result.
+				if (running && !(live && round.sealed && now - round.sealed >= LIVE_NEXT_AFTER))
+					return false;
 				const online = this.online();
+				if (live && online.size < LIVE_MIN) return false;
+				if (live) this.clearActs();
 				Object.assign(round, {
 					n: round.startAt === null ? round.n : round.n + 1,
 					seed: newSeed(),
 					diff: msg.diff ?? round.diff,
 					over: null,
+					sealed: null,
 					startAt: now + COUNTDOWN,
 					results: Object.fromEntries(
 						Object.entries(players)
@@ -271,6 +349,9 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 					mistakes: msg.mistakes,
 					score: msg.score,
 				});
+				if (live && !round.sealed && this.mostDone(round, players)) {
+					round.sealed = now;
+				}
 				this.broadcast({ t: 'done', id: player.id, r: mine });
 				this.raceOver(round, players);
 				return 'lobby';
@@ -278,6 +359,225 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			default:
 				return false;
 		}
+	}
+
+	// ── live rounds ──────────────────────────────────────────────────────────
+
+	private sql(): SqlStorage {
+		const sql = this.ctx.storage.sql;
+		sql.exec(
+			'CREATE TABLE IF NOT EXISTS acts (n INTEGER PRIMARY KEY, id TEXT NOT NULL, a TEXT NOT NULL, at INTEGER NOT NULL)',
+		);
+		return sql;
+	}
+	private clearActs(): void {
+		this.sql().exec('DELETE FROM acts');
+		this.log = null;
+	}
+	private counters(round: Round) {
+		const log = this.log;
+		if (log && log.round === round.n && log.startAt === round.startAt) return log;
+		const sql = this.sql();
+		const top = sql
+			.exec<{ n: number | null; at: number | null; c: number }>(
+				'SELECT max(n) AS n, max(at) AS at, count(*) AS c FROM acts',
+			)
+			.one();
+		const own = new Map<string, number>();
+		for (const r of sql
+			.exec<{ id: string; c: number }>('SELECT id, count(*) AS c FROM acts GROUP BY id')
+			.toArray())
+			own.set(r.id, r.c);
+		this.log = {
+			round: round.n,
+			startAt: round.startAt ?? 0,
+			next: (top.n ?? -1) + 1,
+			lastAt: top.at ?? 0,
+			total: top.c,
+			own,
+		};
+		return this.log;
+	}
+	private acts(): Act[] {
+		return this.sql()
+			.exec<{ n: number; id: string; a: string; at: number }>(
+				'SELECT n, id, a, at FROM acts ORDER BY n',
+			)
+			.toArray()
+			.map((r) => ({ n: r.n, id: r.id, a: r.a, at: r.at }));
+	}
+
+	/**
+	 * Appends an act to the running live round and sends it to everybody (the sender too):
+	 * its number fixes the order, its time is the room's clock. Only storage calls here, so
+	 * the input gate keeps acts in arrival order.
+	 */
+	private async act(a: string, player: Player, pid: string | null, system = false): Promise<void> {
+		const meta = await this.meta();
+		const round = await this.round();
+		if (meta?.kind !== 'live' || !round || round.startAt === null || round.over || round.sealed)
+			return;
+		const now = Date.now();
+		const mine = round.results[player.id];
+		if (now < round.startAt || !mine || (!system && mine.time !== undefined)) return;
+		if (!system && pid) {
+			if (now - (this.lastAct.get(pid) ?? 0) < ACT_GAP) return;
+			this.lastAct.set(pid, now);
+		}
+		const log = this.counters(round);
+		if (log.total >= (meta.fast ? MAX_ACTS_FAST : MAX_ACTS)) return;
+		const own = log.own.get(player.id) ?? 0;
+		if (!system && own >= (meta.fast ? MAX_ACTS_PER_PLAYER_FAST : MAX_ACTS_PER_PLAYER)) return;
+		const act: Act = {
+			n: log.next,
+			id: player.id,
+			a,
+			at: Math.max(now - round.startAt, log.lastAt),
+		};
+		this.sql().exec(
+			'INSERT INTO acts (n, id, a, at) VALUES (?, ?, ?, ?)',
+			act.n,
+			act.id,
+			act.a,
+			act.at,
+		);
+		log.next++;
+		log.total++;
+		log.lastAt = act.at;
+		log.own.set(player.id, own + 1);
+		this.broadcast({ t: 'act', ...act });
+	}
+
+	// ── secret live rounds ───────────────────────────────────────────────────
+
+	/** Deals hidden roles for a new round and tells every player only their own. */
+	private async deal(
+		round: Round,
+		sizes: number[],
+		players: Record<string, Player>,
+	): Promise<void> {
+		const ids = Object.keys(round.results);
+		const secret: Secret = {
+			round: round.n,
+			startAt: round.startAt ?? 0,
+			cards: deal(ids, cryptoRandom),
+			team: sizes[ids.length] ?? 0,
+			out: [],
+			boxes: {},
+		};
+		await this.ctx.storage.put('secret', secret);
+		for (const [pid, p] of Object.entries(players)) this.sendRole(secret, p.id, pid);
+	}
+
+	/** A player's own role: their card and, for the team, who else is in it. */
+	private roleOf(secret: Secret, id: string) {
+		const card = secret.cards[id];
+		if (card === undefined) return null;
+		const team = card < secret.team;
+		return {
+			t: 'role',
+			card,
+			team: secret.team,
+			mates: team
+				? Object.entries(secret.cards)
+						.filter(([other, c]) => other !== id && c < secret.team)
+						.map(([other]) => other)
+				: [],
+		};
+	}
+	private sendRole(secret: Secret, id: string, pid: string): void {
+		const role = this.roleOf(secret, id);
+		if (!role) return;
+		const text = JSON.stringify(role);
+		for (const ws of this.ctx.getWebSockets()) {
+			if ((ws.deserializeAttachment() as Attachment | null)?.pid !== pid) continue;
+			try {
+				ws.send(text);
+			} catch {
+				// closing socket
+			}
+		}
+	}
+	private async secret(round: Round): Promise<Secret | null> {
+		const s = await this.ctx.storage.get<Secret>('secret');
+		return s && s.round === round.n && s.startAt === round.startAt ? s : null;
+	}
+
+	/** The end of a secret round: everybody sees every role. */
+	private async reveal(round: Round): Promise<void> {
+		const secret = await this.secret(round);
+		if (secret) this.broadcast({ t: 'deal', cards: secret.cards, team: secret.team });
+	}
+
+	/** Players of the round still in the game (online, not voted out). */
+	private alive(round: Round, players: Record<string, Player>, secret: Secret): string[] {
+		const online = this.online();
+		return Object.entries(players)
+			.filter(([pid, p]) => online.has(pid) && p.id in round.results && !secret.out.includes(p.id))
+			.map(([, p]) => p.id);
+	}
+
+	/** Seals a value into a box, or asks to open one. */
+	private async sealed(
+		msg: { t: 'seal'; box: string; v: string } | { t: 'open'; box: string },
+		player: Player,
+	): Promise<void> {
+		const meta = await this.meta();
+		const round = await this.round();
+		if (!meta?.secret || !round || round.startAt === null || round.over || round.sealed) return;
+		if (Date.now() < round.startAt) return;
+		const secret = await this.secret(round);
+		const card = secret?.cards[player.id];
+		if (!secret || card === undefined || secret.out.includes(player.id)) return;
+		let box = secret.boxes[msg.box];
+		if (box?.open) return;
+		if (msg.t === 'seal') {
+			if (!box) {
+				if (Object.keys(secret.boxes).length >= MAX_BOXES) return;
+				box = secret.boxes[msg.box] = { seals: {}, asks: [], open: false };
+			}
+			if (player.id in box.seals) return;
+			box.seals[player.id] = sealValue(msg.v, card < secret.team);
+			await this.ctx.storage.put('secret', secret);
+			await this.act(`~s.${msg.box}`, player, null, true);
+			return;
+		}
+		if (!box || box.asks.includes(player.id)) return;
+		box.asks.push(player.id);
+		const alive = this.alive(round, await this.players(), secret);
+		const asking = box.asks.filter((id) => alive.includes(id)).length;
+		if (asking * 2 <= alive.length || Object.keys(box.seals).length < 2) {
+			await this.ctx.storage.put('secret', secret);
+			return;
+		}
+		box.open = true;
+		const { list, out } = openBox(
+			msg.box,
+			box.seals,
+			alive.length,
+			(id) => id in secret.cards && !secret.out.includes(id),
+		);
+		if (out) secret.out.push(out);
+		await this.ctx.storage.put('secret', secret);
+		if (out)
+			await this.act(
+				`~r.${out}.${(secret.cards[out] ?? 0) < secret.team ? 1 : 0}`,
+				player,
+				null,
+				true,
+			);
+		await this.act(`~o.${msg.box}.${list}`, player, null, true);
+	}
+
+	/** Secret rounds end only when most players report the end (one player cannot cut it short). */
+	private mostDone(round: Round, players: Record<string, Player>): boolean {
+		if (!this.metaCache?.secret) return true;
+		const online = this.online();
+		const here = Object.entries(players).filter(
+			([pid, p]) => online.has(pid) && p.id in round.results,
+		);
+		const done = here.filter(([, p]) => round.results[p.id]?.time !== undefined).length;
+		return done * 2 > here.length;
 	}
 
 	/** The round ends when every racer still here has finished. */
@@ -312,7 +612,7 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			const full =
 				meta.kind === 'turn'
 					? seat === null
-					: this.online().size >= MAX_RACERS || count >= MAX_RACERS * 4;
+					: this.online().size >= (meta.max ?? MAX_RACERS) || count >= MAX_RACERS * 4;
 			if (full) {
 				ws.send(JSON.stringify({ t: 'full' }));
 				ws.close(4000, 'full');
@@ -341,12 +641,24 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 				seat: player.seat,
 				meta,
 				round,
+				acts: meta.kind === 'live' ? this.acts() : undefined,
 				players: this.publicPlayers(players),
 				chat,
 				now: Date.now(),
 			}),
 		);
+		if (meta.secret && round.startAt !== null) {
+			const secret = await this.secret(round);
+			if (secret) {
+				const role = this.roleOf(secret, player.id);
+				if (role) ws.send(JSON.stringify(role));
+				if (round.sealed)
+					ws.send(JSON.stringify({ t: 'deal', cards: secret.cards, team: secret.team }));
+			}
+		}
 		this.broadcast({ t: 'players', players: this.publicPlayers(players) }, ws);
+		// Back in a running live round: every game learns it from the log.
+		if (!wasOnline && meta.kind === 'live') await this.act('~on', player, null, true);
 		if (!wasOnline) await this.say({ nick, text: 'join', at: Date.now(), sys: true }, ws);
 		await this.syncLobby();
 	}
@@ -369,9 +681,10 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 		await this.ctx.storage.put('players', players);
 		this.broadcast({ t: 'players', players: this.publicPlayers(players, ws) }, ws);
 		await this.say({ nick: player.nick, text: 'leave', at: Date.now(), sys: true }, ws);
-		const round = await this.round();
 		const meta = await this.meta();
-		if (round && meta?.kind === 'race') {
+		if (meta?.kind === 'live') await this.act('~off', player, null, true);
+		const round = await this.round();
+		if (round && meta && meta.kind !== 'turn') {
 			const before = round.over;
 			this.raceOver(round, players);
 			if (round.over !== before) await this.ctx.storage.put('round', round);
@@ -454,7 +767,8 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			meta.kind === 'turn'
 				? Object.keys(players).length < 2
 				: round.startAt === null || round.over !== null;
-		if (!meta.open || !here.length || !joinable || here.length >= MAX_RACERS) {
+		const max = meta.kind === 'turn' ? 2 : (meta.max ?? MAX_RACERS);
+		if (!meta.open || !here.length || !joinable || here.length >= max) {
 			await this.lobby().remove(meta.code);
 			return;
 		}
@@ -465,7 +779,7 @@ export class DuelRoom extends DurableObject<DuelEnv> {
 			diff: round.diff,
 			host: here.sort(([, a], [, b]) => a.joinedAt - b.joinedAt)[0]?.[1].nick ?? meta.host,
 			players: here.length,
-			max: meta.kind === 'turn' ? 2 : MAX_RACERS,
+			max,
 		});
 	}
 }

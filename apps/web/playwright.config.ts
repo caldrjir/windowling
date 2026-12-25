@@ -45,11 +45,20 @@ const launchOptions = {
 	executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
 };
 
+// CI runs only the tests a PR can affect (scripts/e2e-scope.mjs): E2E_TAGS=voidborn,sudoku runs just
+// the tests tagged `{ tag: '@voidborn' }` or `'@sudoku'`. Unset: everything. E2E_PREBUILT=1 skips the
+// build when the same job has just built the app.
+const onlyTags = (process.env.E2E_TAGS ?? '').split(',').filter(Boolean);
+
 export default defineConfig({
 	testDir: './e2e',
+	grep: onlyTags.length ? new RegExp(`@(?:${onlyTags.join('|')})(?![\\w-])`) : undefined,
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 1 : 0,
+	// Two workers per CI shard. Playwright's default is half the CPU cores, which is two on a
+	// public repo's runner but only one on a private repo's two-core runner (twice the minutes).
+	workers: process.env.CI ? 2 : undefined,
 	reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
 	globalSetup: './e2e/global-setup.ts',
 	use: {
@@ -74,7 +83,7 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command: `pnpm build && pnpm exec wrangler dev --port ${PORT} --ip 127.0.0.1 --local-upstream 127.0.0.1:${PORT} ${varFlags}`,
+		command: `${process.env.E2E_PREBUILT ? '' : 'pnpm build && '}pnpm exec wrangler dev --port ${PORT} --ip 127.0.0.1 --local-upstream 127.0.0.1:${PORT} ${varFlags}`,
 		url: `${BASE_URL}/api/health`,
 		reuseExistingServer: !process.env.CI,
 		// The Worker reaches Postgres through the Hyperdrive binding; point its local stand-in

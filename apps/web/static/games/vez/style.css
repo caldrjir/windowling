@@ -1,0 +1,48 @@
+/* VĚŽ Z KOSTEK – jedna věž, fyzika, střídání tahů */
+.vz-wrap { display: grid; justify-items: center; gap: 8px; width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.vz-top { width: 100%; }
+.vz-turn { --pc: #888; position: relative; display: grid; gap: 5px; width: min(100%, 520px); padding: 8px 14px 9px; border-radius: 14px; background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line); text-align: center; font-size: 14px; color: var(--muted); }
+.vz-turn b { color: var(--pc); }
+.vz-wrap.mine .vz-turn { box-shadow: inset 0 0 0 1.5px var(--pc), 0 0 24px -8px var(--pc); color: var(--text); }
+.vz-bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.vz-bar i { display: block; height: 100%; background: var(--pc); transform-origin: left; box-shadow: 0 0 10px var(--pc); }
+.vz-turn.hot .vz-bar i { background: #ff7a3d; animation: vzBlink .4s infinite alternate; }
+@keyframes vzBlink { to { opacity: .4; } }
+.vz-stage { position: relative; width: min(100%, 520px); height: max(320px, calc(100dvh - 330px)); max-height: 760px; border-radius: 20px; overflow: hidden; touch-action: none;
+  box-shadow: 0 0 0 1px var(--line-2), 0 30px 70px -30px #7a2cff; cursor: ew-resize; }
+.vz-canvas { position: absolute; inset: 0; display: block; }
+.vz-next { position: absolute; top: 10px; right: 10px; display: grid; justify-items: center; gap: 6px; padding: 6px 8px 8px; border-radius: 12px; background: rgba(7,5,26,.55);
+  box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+.vz-next:empty { display: none; }
+.vz-next small { font-size: 9.5px; letter-spacing: .16em; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+.vz-next svg { width: 44px; height: 30px; }
+.vz-next svg + svg { opacity: .55; width: 34px; height: 24px; }
+.vz-next rect { fill: #cfc8ff; }
+.vz-hud { position: absolute; left: 10px; top: 10px; display: grid; gap: 4px; justify-items: start; font-size: 12px; color: var(--muted); pointer-events: none; }
+.vz-hud span { padding: 3px 9px; border-radius: 99px; background: rgba(7,5,26,.55); }
+.vz-hud b { color: #fff; font-family: var(--f-d); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.vz-hud .vz-warn { color: #ff7a3d; }
+.vz-hearts { display: flex; gap: 4px; }
+.vz-hearts i { width: 15px; height: 15px; background: #ffffff1f; clip-path: path('M7.5 14 1.4 8A3.8 3.8 0 0 1 7.5 2.8 3.8 3.8 0 0 1 13.6 8Z'); }
+.vz-hearts i.on { background: #ff4f6d; }
+.vz-pop { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.vz-pop b { --pc: #fff; opacity: 0; font-family: var(--f-d); font-size: clamp(26px, 8vw, 40px); font-weight: 900; color: #fff; text-align: center; padding: 0 20px;
+  text-shadow: 0 0 22px var(--pc), 0 2px 0 rgba(0,0,0,.4); }
+.vz-pop b.bad { color: #ff6b7d; text-shadow: 0 0 22px #ff4f6d; }
+.vz-pop b.good { color: #ffd166; text-shadow: 0 0 22px #ffb347; }
+.vz-pop.go b { animation: vzPop 1.5s ease-out forwards; }
+@keyframes vzPop { 0% { opacity: 0; transform: scale(.6) translateY(20px); } 15% { opacity: 1; transform: scale(1.08); } 30% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); } }
+.vz-drag { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 99px; background: rgba(7,5,26,.7);
+  font-size: 12.5px; color: var(--text); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.vz-drag.show { opacity: 1; }
+.vz-ctl { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; width: min(100%, 520px); padding-bottom: env(safe-area-inset-bottom); }
+.vz-ctl button { height: 60px; border: 0; border-radius: 18px; color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation; transition: transform .08s, opacity .2s; }
+.vz-ctl button:active:not(:disabled) { transform: scale(.95); }
+.vz-ctl button:disabled { opacity: .35; cursor: default; }
+.vz-rot { background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--line-2); display: grid; place-items: center; }
+.vz-rot svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.vz-drop { font-family: var(--f-d) !important; font-weight: 900 !important; font-size: 19px !important; letter-spacing: .08em; text-transform: uppercase;
+  background: linear-gradient(180deg, #ffe08a, #ffb347); color: #2a1600 !important; box-shadow: 0 6px 0 #b86a12, 0 14px 30px -10px #ffb347; }
+.vz-drop:disabled { background: var(--glass-2); color: var(--muted) !important; box-shadow: inset 0 0 0 1px var(--line); }
+.vz-art { width: 130px; filter: drop-shadow(0 0 14px #55f6ff44); }

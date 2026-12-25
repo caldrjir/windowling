@@ -828,6 +828,18 @@ const versusLabels = {
 	achievements: ['Úspěchy', 'Achievements'],
 } satisfies Record<string, [string, string]>;
 
+/** Online-only live and action games: games played and online wins. */
+const liveLabels = {
+	solved: ['Odehrané hry', 'Games played'],
+	online: ['Výhry online', 'Online wins'],
+	rank: ['Hodnost', 'Rank'],
+	achievements: ['Úspěchy', 'Achievements'],
+} satisfies Record<string, [string, string]>;
+const liveRecord = {
+	board: 'online:wins',
+	label: ['Výhry online', 'Online wins'] as [string, string],
+};
+
 const common = {
 	cs: [
 		'Denní výzva + série',
@@ -2792,25 +2804,25 @@ export const PUZZLE_GAMES: Game[] = [
 		category: 'relax',
 		tagline: 'Vesnice, která roste, i když spíš.',
 		description:
-			'Idle budovatelská hra z české pohádkové vesnice. Klepej, stav řemesla od políčka po orloj a vydělávej groše i ve chvílích, kdy zrovna nehraješ. V cechu vyučí tovaryši učně, mistři tovaryše a tak dál až po krále: generátor generuje generátor a učni zvedají výnos celé vsi. Střídají se roční období, ve vsi se zjevují bludičky, vodník, čert i Krakonoš a s vydělaným jměním předáš vesnici dalšímu pokolení. Pověsti o ní pak zrychlí všechno další.',
+			'Idle budovatelská hra z české pohádkové vesnice. Klepej, stav řemesla od políčka po orloj a vydělávej groše i ve chvílích, kdy zrovna nehraješ. S každým mistrovstvím se výnos zdvojnásobí a nákup přinese dvakrát víc kusů, elán otočí přesýpací hodiny a padající hvězdy plní přání. V cechu vyučí tovaryši učně, mistři tovaryše a tak dál až po krále: generátor generuje generátor a učni zvedají výnos celé vsi. Střídají se roční období, ve vsi se zjevují bludičky, vodník, čert i Krakonoš a s vydělaným jměním předáš vesnici dalšímu pokolení. Pověsti o ní pak zrychlí všechno další.',
 		genres: ['Idle', 'Budování', 'Relax'],
 		features: [
-			'14 řemesel',
+			'14 řemesel s dvojčaty',
 			'Cech s 8 stupni',
-			'Pohádkové bytosti',
-			'Šafář a pověsti',
+			'Elán a padající hvězdy',
+			'Rodokmen a pomocníci',
 			'Žebříčky v 10 kategoriích',
 		],
 		en: {
 			tagline: 'A village that grows while you sleep.',
 			description:
-				'An idle building game set in a Czech fairy-tale village. Tap, build trades from a field to an astronomical clock and keep earning groschen even while you are away. In the guild journeymen train apprentices, masters train journeymen and so on up to the king: generators make generators, and the apprentices lift the whole village’s income. The seasons change, will-o’-wisps, a water goblin, a devil and the mountain spirit Krakonoš drop by, and once you have made a fortune you pass the village on to the next generation. Its legends then speed everything up.',
+				'An idle building game set in a Czech fairy-tale village. Tap, build trades from a field to an astronomical clock and keep earning groschen even while you are away. Every mastery doubles the output and makes each purchase bring twice as many, spirit turns the hourglass and shooting stars grant wishes. In the guild journeymen train apprentices, masters train journeymen and so on up to the king: generators make generators, and the apprentices lift the whole village’s income. The seasons change, will-o’-wisps, a water goblin, a devil and the mountain spirit Krakonoš drop by, and once you have made a fortune you pass the village on to the next generation. Its legends then speed everything up.',
 			genres: ['Idle', 'Building', 'Relax'],
 			features: [
-				'14 trades',
+				'14 trades with twins',
 				'A guild of 8 ranks',
-				'Fairy-tale creatures',
-				'Steward & legends',
+				'Spirit & shooting stars',
+				'Family tree & helpers',
 				'Leaderboards in 10 categories',
 			],
 		},
@@ -2837,6 +2849,1408 @@ export const PUZZLE_GAMES: Game[] = [
 				bx = (w - 1200 * s) / 2 + Math.sin(t * 0.25) * w * 0.02,
 				by = (h - 800 * s) / 2;
 			ctx.drawImage(img, bx, by, 1200 * s, 800 * s);
+		},
+	},
+	{
+		id: 'postreh',
+		online: 'live',
+		title: 'POSTŘEH',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Kdo klepne první, bere bod.',
+		description:
+			'Postřehovka jen online pro 2 až 8 hráčů, dělaná na mobil. Každé kolo ukáže úkol (najdi tvar, najdi ten jiný, největší číslo, spočítej tečky) a mřížku dlaždic. Bod bere, kdo první klepne správně, o pořadí rozhoduje server. Kdo klepne vedle, má do konce kola stop.',
+		genres: ['Jen online', 'Postřeh', '2–8 hráčů'],
+		features: ['2–8 hráčů naráz', '12 rychlých kol', '4 druhy úkolů', 'Férové pořadí ze serveru'],
+		en: {
+			tagline: 'First correct tap scores.',
+			description:
+				'An online-only reflex game for 2 to 8 players, made for phones. Each round shows a task (find the shape, find the odd one, biggest number, count the dots) and a grid of tiles. The first correct tap scores; the server decides the order. A wrong tap locks you out until the round ends.',
+			genres: ['Online only', 'Reflex', '2–8 players'],
+			features: [
+				'2–8 players at once',
+				'12 quick rounds',
+				'4 kinds of tasks',
+				'Fair order from the server',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/postreh/index.html',
+		colors: ['#ffc04d', '#ff5f7e', '#5d9bff'],
+		statsKey: 'gamecenter.stats.postreh',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ffc04d', '#ff5f7e', '#5d9bff'], 41);
+			const n = 4;
+			const s = Math.min((w * 0.62) / n, (h * 0.66) / n);
+			const x0 = w / 2 - (s * n) / 2;
+			const y0 = h * 0.1;
+			const colors = ['#ff5f7e', '#ffc04d', '#3ddc97', '#5d9bff', '#c06bff'];
+			// one tile lights up and gets tapped, again and again
+			const hot = Math.floor(t * 0.8) % (n * n);
+			const pulse = (t * 0.8) % 1;
+			for (let i = 0; i < n * n; i++) {
+				const x = x0 + (i % n) * s;
+				const y = y0 + Math.floor(i / n) * s;
+				const k = i === hot ? 1 - 0.12 * Math.sin(Math.min(1, pulse * 3) * Math.PI) : 1;
+				const r = (s / 2 - 4) * k;
+				ctx.fillStyle = i === hot ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.07)';
+				ctx.beginPath();
+				ctx.roundRect(x + s / 2 - r, y + s / 2 - r, r * 2, r * 2, r * 0.35);
+				ctx.fill();
+				ctx.fillStyle = colors[(i * 7 + 3) % colors.length] ?? '#fff';
+				ctx.beginPath();
+				if (i % 3 === 0) ctx.arc(x + s / 2, y + s / 2, r * 0.55, 0, TAU);
+				else if (i % 3 === 1) {
+					ctx.moveTo(x + s / 2, y + s / 2 - r * 0.6);
+					ctx.lineTo(x + s / 2 + r * 0.6, y + s / 2 + r * 0.5);
+					ctx.lineTo(x + s / 2 - r * 0.6, y + s / 2 + r * 0.5);
+				} else ctx.rect(x + s / 2 - r * 0.5, y + s / 2 - r * 0.5, r, r);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'kresli',
+		online: 'live',
+		title: 'KRESLI A HÁDEJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jeden kreslí, ostatní hádají.',
+		description:
+			'Kreslicí hra jen online pro 2 až 8 hráčů, dělaná na mobil. Kreslíř si vybere jedno ze tří slov a kreslí ho prstem, ostatní píšou tipy. Kdo uhodne dřív, má víc bodů, a kreslíř dostane polovinu bodů každého, kdo uhodl. Při tipu o písmeno vedle hra napoví „skoro!“ a časem odkrývá písmena. Na konci galerie všech obrázků.',
+		genres: ['Jen online', 'Kreslení', '2–8 hráčů'],
+		features: [
+			'2–8 hráčů naráz',
+			'Téměř 400 českých slov',
+			'3 obtížnosti slov',
+			'Galerie obrázků na konci',
+		],
+		en: {
+			tagline: 'One draws, the others guess.',
+			description:
+				'An online-only drawing game for 2 to 8 players, made for phones. The drawer picks one of three words and draws it with a finger while the others type guesses. Guess sooner to score more; the drawer gets half the points of everybody who guessed. A guess one letter off gets a “so close!”, letters are revealed as time runs out, and a gallery of all drawings ends the game.',
+			genres: ['Online only', 'Drawing', '2–8 players'],
+			features: [
+				'2–8 players at once',
+				'Almost 400 words',
+				'3 word difficulties',
+				'A gallery of drawings at the end',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/kresli/index.html',
+		colors: ['#ff8a2b', '#3fa7f5', '#ff6fb5'],
+		statsKey: 'gamecenter.stats.kresli',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ff8a2b', '#3fa7f5', '#ff6fb5'], 53);
+			// a sheet of paper where a little house and a sun draw themselves, over and over
+			const s = Math.min(w * 0.5, h * 0.72);
+			const x0 = w / 2 - s / 2;
+			const y0 = h * 0.12;
+			ctx.save();
+			ctx.translate(x0 + s / 2, y0 + s / 2);
+			ctx.rotate(-0.04);
+			ctx.fillStyle = '#fffaf0';
+			ctx.beginPath();
+			ctx.roundRect(-s / 2, -s / 2, s, s, s * 0.07);
+			ctx.fill();
+			ctx.restore();
+			const strokes: { c: string; w: number; p: number[] }[] = [
+				{
+					c: '#1f1d2b',
+					w: 0.035,
+					p: [0.2, 0.8, 0.2, 0.5, 0.42, 0.3, 0.64, 0.5, 0.64, 0.8, 0.2, 0.8],
+				},
+				{ c: '#e8434f', w: 0.035, p: [0.36, 0.8, 0.36, 0.62, 0.48, 0.62, 0.48, 0.8] },
+				{ c: '#ff8a2b', w: 0.04, p: [0.8, 0.14, 0.88, 0.22, 0.8, 0.3, 0.72, 0.22, 0.8, 0.14] },
+				{ c: '#3cb44b', w: 0.035, p: [0.08, 0.9, 0.35, 0.86, 0.65, 0.92, 0.92, 0.87] },
+			];
+			const cycle = (t * 0.22) % 1;
+			let left = Math.min(1, cycle * 1.4) * strokes.length;
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			for (const st of strokes) {
+				if (left <= 0) break;
+				const part = Math.min(1, left);
+				left -= 1;
+				const n = st.p.length / 2 - 1;
+				const upto = part * n;
+				ctx.strokeStyle = st.c;
+				ctx.lineWidth = st.w * s;
+				ctx.beginPath();
+				ctx.moveTo(x0 + (st.p[0] ?? 0) * s, y0 + (st.p[1] ?? 0) * s);
+				for (let i = 1; i <= Math.ceil(upto); i++) {
+					const f = Math.min(1, upto - (i - 1));
+					const ax = st.p[i * 2 - 2] ?? 0;
+					const ay = st.p[i * 2 - 1] ?? 0;
+					const bx = st.p[i * 2] ?? 0;
+					const by = st.p[i * 2 + 1] ?? 0;
+					ctx.lineTo(x0 + (ax + (bx - ax) * f) * s, y0 + (ay + (by - ay) * f) * s);
+				}
+				ctx.stroke();
+			}
+			// guesses pop up beside the sheet
+			const bubbles = ['?', 'dům!', '✓'];
+			ctx.font = `700 ${Math.round(s * 0.1)}px Unbounded, sans-serif`;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			bubbles.forEach((b, i) => {
+				const a = Math.min(1, Math.max(0, (cycle - 0.25 - i * 0.18) * 6));
+				if (a <= 0) return;
+				const bx = i === 1 ? x0 - s * 0.12 : x0 + s * 1.1;
+				const by = y0 + s * (0.25 + i * 0.28);
+				ctx.globalAlpha = a;
+				ctx.fillStyle = i === 2 ? '#3dd68c' : 'rgba(255,255,255,0.14)';
+				ctx.beginPath();
+				ctx.roundRect(bx - s * 0.16, by - s * 0.08, s * 0.32, s * 0.16, s * 0.08);
+				ctx.fill();
+				ctx.fillStyle = i === 2 ? '#07051a' : '#fff';
+				ctx.fillText(b, bx, by + 1);
+				ctx.globalAlpha = 1;
+			});
+		},
+	},
+	{
+		id: 'soucty',
+		online: 'live',
+		title: 'SOUČTY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jedna plocha čísel pro všechny.',
+		description:
+			'Hlavolam jen online pro 2 až 8 hráčů na jedné společné ploše číslic. Tahem prstu spoj sousední čísla, která dají přesně cílový součet, a seber je dřív než ostatní. Delší cesty dávají víc bodů, nová čísla padají shora. 90 sekund.',
+		genres: ['Jen online', 'Čísla', '2–8 hráčů'],
+		features: ['Společná plocha pro všechny', 'Tah prstem', 'Cíl 10 nebo 15', '90sekundové hry'],
+		en: {
+			tagline: 'One board of digits for everyone.',
+			description:
+				'An online-only puzzle for 2 to 8 players on one shared board of digits. Swipe neighbouring digits that add up to exactly the target and grab them before the others do. Longer paths score more; new digits drop from the top. 90 seconds.',
+			genres: ['Online only', 'Numbers', '2–8 players'],
+			features: ['One board for everyone', 'Swipe to play', 'Target 10 or 15', '90-second games'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/soucty/index.html',
+		colors: ['#55f6ff', '#3ddc97', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.soucty',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#55f6ff', '#3ddc97', '#ff4fd8'], 43);
+			const cols = 5;
+			const rows = 4;
+			const s = Math.min((w * 0.66) / cols, (h * 0.62) / rows);
+			const x0 = w / 2 - (s * cols) / 2;
+			const y0 = h * 0.12;
+			const digits = [3, 7, 2, 5, 8, 1, 4, 6, 9, 2, 6, 4, 3, 5, 1, 8, 2, 7, 4, 6];
+			// a path 3 + 7 (+ ...) lights up step by step
+			const path = [0, 1, 6, 11];
+			const lit = Math.floor((t * 1.2) % (path.length + 2));
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.font = `700 ${Math.round(s * 0.45)}px Unbounded, sans-serif`;
+			for (let i = 0; i < cols * rows; i++) {
+				const x = x0 + (i % cols) * s;
+				const y = y0 + Math.floor(i / cols) * s;
+				const on = path.indexOf(i);
+				const active = on >= 0 && on < lit;
+				ctx.fillStyle = active ? '#55f6ff' : 'rgba(255,255,255,0.09)';
+				ctx.beginPath();
+				ctx.roundRect(x + 3, y + 3, s - 6, s - 6, s * 0.22);
+				ctx.fill();
+				ctx.fillStyle = active ? '#07051a' : '#fff';
+				ctx.fillText(String(digits[i] ?? 0), x + s / 2, y + s / 2 + 1);
+			}
+		},
+	},
+	{
+		id: 'paprsky',
+		online: 'live',
+		title: 'PAPRSKY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Laser, zrcadla a tým, který se musí domluvit.',
+		description:
+			'Kooperativní hlavolam jen online pro 2 až 8 hráčů. Laser musí zasáhnout všechny krystaly, ale každé zrcadlo smí otočit jen hráč jeho barvy, takže se tým musí domluvit. Za 150 sekund vyřešte co nejvíc desek; každá jde vyřešit.',
+		genres: ['Jen online', 'Spolupráce', '2–8 hráčů'],
+		features: [
+			'Kooperace pro 2–8',
+			'Každý má svá zrcadla',
+			'Vždy řešitelné desky',
+			'Hlasování o přeskočení',
+		],
+		en: {
+			tagline: 'Lasers, mirrors and a team that has to talk.',
+			description:
+				'An online-only co-op puzzle for 2 to 8 players. The laser must hit every crystal, but each mirror can only be turned by the player of its colour, so the team has to talk it through. Solve as many boards as you can in 150 seconds; every board can be solved.',
+			genres: ['Online only', 'Co-op', '2–8 players'],
+			features: [
+				'Co-op for 2–8',
+				'Everyone has their own mirrors',
+				'Always solvable boards',
+				'Vote to skip',
+			],
+		},
+		statLabels: { ...liveLabels, online: ['Splněné hry', 'Games cleared'] },
+		record: { board: 'online:wins', label: ['Splněné hry', 'Games cleared'] },
+		path: '/games/paprsky/index.html',
+		colors: ['#ff4f6d', '#fff27a', '#55f6ff'],
+		statsKey: 'gamecenter.stats.paprsky',
+		cover(ctx, w, h, t) {
+			sky(ctx, w, h, t, ['#ff4f6d', '#fff27a', '#55f6ff'], 47);
+			const s = Math.min(w, h) * 0.16;
+			const cx = w / 2;
+			const cy = h * 0.42;
+			// beam: in from the left, down at the first mirror, right at the second
+			const a = { x: cx - s * 1.5, y: cy - s };
+			const b = { x: cx - s * 1.5, y: cy + s };
+			const glow = 0.6 + 0.4 * Math.sin(t * 3);
+			ctx.strokeStyle = `rgba(255,79,109,${glow.toFixed(2)})`;
+			ctx.lineWidth = Math.max(2, s * 0.08);
+			ctx.lineCap = 'round';
+			ctx.beginPath();
+			ctx.moveTo(0, a.y);
+			ctx.lineTo(a.x, a.y);
+			ctx.lineTo(b.x, b.y);
+			ctx.lineTo(w, b.y);
+			ctx.stroke();
+			const mirror = (x: number, y: number, slash: boolean, c: string) => {
+				ctx.strokeStyle = c;
+				ctx.lineWidth = Math.max(3, s * 0.12);
+				ctx.beginPath();
+				ctx.moveTo(x - s * 0.35, y + (slash ? s * 0.35 : -s * 0.35));
+				ctx.lineTo(x + s * 0.35, y + (slash ? -s * 0.35 : s * 0.35));
+				ctx.stroke();
+			};
+			mirror(a.x, a.y, false, '#55f6ff');
+			mirror(b.x, b.y, false, '#ff4fd8');
+			for (const gx of [cx, cx + s * 1.4]) {
+				ctx.fillStyle = '#fff27a';
+				ctx.beginPath();
+				ctx.moveTo(gx, b.y - s * 0.3);
+				ctx.lineTo(gx + s * 0.25, b.y);
+				ctx.lineTo(gx, b.y + s * 0.3);
+				ctx.lineTo(gx - s * 0.25, b.y);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'stopy',
+		online: 'live',
+		title: 'SVĚTELNÉ STOPY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Uzavři soupeřům cestu.',
+		description:
+			'Akční hra jen online pro 2 až 6 hráčů. Tvoje světlo jede pořád vpřed a táhne za sebou stopu, držením levé nebo pravé půlky displeje zatáčíš. Kdo narazí do stopy nebo do zdi, vypadává, poslední ve hře bere kolo. Zápas do 3 vyhraných kol.',
+		genres: ['Jen online', 'Akce', '2–6 hráčů'],
+		features: [
+			'2–6 hráčů naráz',
+			'Ovládání jedním prstem',
+			'Krátká napínavá kola',
+			'Plynulé i na horším signálu',
+		],
+		en: {
+			tagline: 'Cut the others off.',
+			description:
+				'An online-only action game for 2 to 6 players. Your light keeps moving and leaves a trail; hold the left or right half of the screen to turn. Hit a trail or a wall and you are out; the last one riding takes the round. First to 3 rounds wins.',
+			genres: ['Online only', 'Action', '2–6 players'],
+			features: [
+				'2–6 players at once',
+				'One-finger controls',
+				'Short, tense rounds',
+				'Smooth on a weaker signal',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/stopy/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.stopy',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#05040f';
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w, h) / 12;
+			ctx.strokeStyle = 'rgba(120,140,255,0.08)';
+			ctx.lineWidth = 1;
+			for (let x = 0; x < w; x += s) {
+				ctx.beginPath();
+				ctx.moveTo(x, 0);
+				ctx.lineTo(x, h);
+				ctx.stroke();
+			}
+			for (let y = 0; y < h; y += s) {
+				ctx.beginPath();
+				ctx.moveTo(0, y);
+				ctx.lineTo(w, y);
+				ctx.stroke();
+			}
+			// two trails grow along fixed routes, then start over
+			const routes: [string, [number, number][]][] = [
+				[
+					'#55f6ff',
+					[
+						[0.08, 0.85],
+						[0.45, 0.85],
+						[0.45, 0.35],
+						[0.8, 0.35],
+						[0.8, 0.12],
+					],
+				],
+				[
+					'#ff4fd8',
+					[
+						[0.92, 0.6],
+						[0.62, 0.6],
+						[0.62, 0.92],
+						[0.25, 0.92],
+						[0.25, 0.2],
+					],
+				],
+			];
+			const k = (t * 0.25) % 1;
+			for (const [color, pts] of routes) {
+				let len = 0;
+				for (let i = 1; i < pts.length; i++) {
+					const a = pts[i - 1] ?? [0, 0];
+					const b = pts[i] ?? [0, 0];
+					len += Math.abs(b[0] - a[0]) * w + Math.abs(b[1] - a[1]) * h;
+				}
+				let left = len * k;
+				ctx.strokeStyle = color;
+				ctx.lineWidth = Math.max(2, s * 0.22);
+				ctx.lineCap = 'round';
+				ctx.lineJoin = 'round';
+				ctx.beginPath();
+				const first = pts[0] ?? [0, 0];
+				ctx.moveTo(first[0] * w, first[1] * h);
+				let hx = first[0] * w;
+				let hy = first[1] * h;
+				for (let i = 1; i < pts.length && left > 0; i++) {
+					const a = pts[i - 1] ?? [0, 0];
+					const b = pts[i] ?? [0, 0];
+					const seg = Math.abs(b[0] - a[0]) * w + Math.abs(b[1] - a[1]) * h;
+					const f = Math.min(1, left / seg);
+					hx = (a[0] + (b[0] - a[0]) * f) * w;
+					hy = (a[1] + (b[1] - a[1]) * f) * h;
+					ctx.lineTo(hx, hy);
+					left -= seg;
+				}
+				ctx.stroke();
+				ctx.fillStyle = '#fff';
+				ctx.beginPath();
+				ctx.arc(hx, hy, s * 0.28, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'lano',
+		online: 'live',
+		title: 'DVA NA LANĚ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Dva lezci na laně utíkají před lávou.',
+		description:
+			'Kooperativní akční hra jen online pro dva. Jste lezci svázaní lanem a skáčete prakem z chytu na chyt, zatímco zespodu stoupá láva. Lano vás podrží, když parťák mine, ale taky nedovolí skočit moc daleko. Domlouvejte se, lezte střídavě a dostaňte se spolu na vrchol.',
+		genres: ['Jen online', 'Spolupráce', '2 hráči'],
+		features: ['Hrajete spolu', 'Skoky prakem', 'Lano jako kyvadlo', 'Stoupající láva'],
+		en: {
+			tagline: 'Two climbers on a rope outrun the lava.',
+			description:
+				'A cooperative online-only action game for two. You are climbers tied with a rope, slingshotting from hold to hold while lava rises below. The rope catches you when your partner misses, but it also stops you jumping too far. Talk, take turns and reach the summit together.',
+			genres: ['Online only', 'Co-op', '2 players'],
+			features: ['Play together', 'Slingshot jumps', 'A rope that swings', 'Rising lava'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/lano/index.html',
+		colors: ['#ff5a2a', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.lano',
+		cover(ctx, w, h, t) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, '#120c2e');
+			g.addColorStop(1, '#2a0f24');
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const holds: [number, number][] = [
+				[0.3, 0.68],
+				[0.62, 0.48],
+				[0.4, 0.3],
+				[0.7, 0.16],
+			];
+			ctx.fillStyle = '#6e64c8';
+			for (const [x, y] of holds) {
+				ctx.beginPath();
+				ctx.ellipse(w * x, h * y, m * 0.05, m * 0.032, 0, 0, TAU);
+				ctx.fill();
+			}
+			const swing = Math.sin(t * 1.6) * 0.08;
+			const ax = w * 0.62;
+			const ay = h * 0.44;
+			const bx = w * (0.4 + swing);
+			const by = h * (0.62 - Math.abs(swing) * 0.3);
+			ctx.strokeStyle = '#e8e2ff';
+			ctx.lineWidth = Math.max(1.5, m * 0.012);
+			ctx.beginPath();
+			ctx.moveTo(ax, ay);
+			ctx.lineTo(bx, by);
+			ctx.stroke();
+			for (const [x, y, c] of [
+				[ax, ay, '#ff4fd8'],
+				[bx, by, '#55f6ff'],
+			] as [number, number, string][]) {
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, m * 0.055, 0, TAU);
+				ctx.fill();
+			}
+			const ly = h * (0.86 - 0.03 * Math.sin(t));
+			const lg = ctx.createLinearGradient(0, ly, 0, h);
+			lg.addColorStop(0, '#ffb347');
+			lg.addColorStop(0.3, '#ff5a2a');
+			lg.addColorStop(1, '#7a1020');
+			ctx.fillStyle = lg;
+			ctx.beginPath();
+			ctx.moveTo(0, h);
+			for (let x = 0; x <= w; x += w / 12)
+				ctx.lineTo(x, ly + Math.sin(x * 0.05 + t * 2) * m * 0.015);
+			ctx.lineTo(w, h);
+			ctx.closePath();
+			ctx.fill();
+		},
+	},
+	{
+		id: 'panika',
+		online: 'live',
+		title: 'PANIKA NA LODI',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Křičte na sebe, ať loď doletí.',
+		description:
+			'Kooperativní hra jen online pro 2 až 4 hráče, nejlíp v jedné místnosti. Každý má na mobilu jiný ovládací panel vesmírné lodi s bláznivými názvy, ale úkoly mu chodí většinou pro panely ostatních. Křičte, přepínejte, otáčejte a při asteroidu držte všichni naráz PANIKU. 8 úrovní, každá rychlejší.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý má jiný panel',
+			'Asteroidy a červí díry',
+			'8 úrovní, sdílené body',
+		],
+		en: {
+			tagline: 'Shout at each other to get the ship home.',
+			description:
+				'A cooperative online-only game for 2 to 4 players, best in one room. Every phone shows a different spaceship control panel with crazy names, but the orders mostly belong to the others. Shout, flip, turn, and when an asteroid hits, everyone holds PANIC at once. 8 levels, each faster.',
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different panel each',
+				'Asteroids and wormholes',
+				'8 levels, shared score',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/panika/index.html',
+		colors: ['#ff4f6d', '#ffd166', '#55f6ff'],
+		statsKey: 'gamecenter.stats.panika',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0b0820';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const alarm = Math.sin(t * 4) > 0;
+			ctx.fillStyle = alarm ? 'rgba(255,79,109,0.18)' : 'rgba(255,79,109,0.06)';
+			ctx.fillRect(0, 0, w, h);
+			const x0 = w / 2 - m * 0.38;
+			const y0 = h / 2 - m * 0.3;
+			ctx.fillStyle = '#140f3a';
+			ctx.fillRect(x0, y0, m * 0.76, m * 0.6);
+			// toggle
+			ctx.fillStyle = Math.sin(t * 1.3) > 0 ? '#7dff9b' : '#2a2160';
+			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.06, m * 0.28, m * 0.12);
+			// dial
+			ctx.fillStyle = '#3b3190';
+			ctx.beginPath();
+			ctx.arc(x0 + m * 0.56, y0 + m * 0.13, m * 0.09, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#ff7a3d';
+			ctx.lineWidth = Math.max(2, m * 0.02);
+			ctx.beginPath();
+			ctx.moveTo(x0 + m * 0.56, y0 + m * 0.13);
+			ctx.lineTo(x0 + m * 0.56 + Math.cos(t) * m * 0.08, y0 + m * 0.13 + Math.sin(t) * m * 0.08);
+			ctx.stroke();
+			// slider
+			for (let i = 0; i < 5; i++) {
+				ctx.fillStyle = i === Math.floor((t * 1.5) % 5) ? '#ffd166' : '#2a2160';
+				ctx.fillRect(x0 + m * (0.05 + i * 0.135), y0 + m * 0.28, m * 0.12, m * 0.1);
+			}
+			// panic button
+			ctx.fillStyle = alarm ? '#ff6b7f' : '#d42a4a';
+			ctx.fillRect(x0 + m * 0.05, y0 + m * 0.44, m * 0.66, m * 0.11);
+		},
+	},
+	{
+		id: 'kuchyne',
+		online: 'live',
+		title: 'BLÁZNIVÁ KUCHYNĚ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Vařte spolu, každý na svém mobilu.',
+		description:
+			'Kooperativní hra jen online pro 2 až 4 hráče, dělaná na mobil. Vaříte v jedné kuchyni, ale každý má na displeji jinou její část: bedny se surovinami, prkénka, pánve, hrnec nebo výdejní okénko. Krájejte ťukáním, smažte, vařte a hotové věci si švihnutím prstem posílejte na mobil spoluhráče, než hosté odejdou hladoví. Tři směny s novými jídly, ve třetí si každých 40 s vyměníte místa.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý má jinou část kuchyně',
+			'Jídlo si posíláte švihem',
+			'3 směny, 7 jídel',
+		],
+		en: {
+			tagline: 'Cook together, each on your own phone.',
+			description:
+				"A cooperative online-only game for 2 to 4 players, made for phones. You cook in one kitchen, but every screen shows a different part of it: ingredient crates, boards, pans, the pot or the pass window. Tap to chop, fry, boil and flick finished food to a teammate's phone before the guests leave hungry. Three shifts with new dishes; in the third you swap places every 40 s.",
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different part of the kitchen each',
+				'Flick food to each other',
+				'3 shifts, 7 dishes',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/kuchyne/index.html',
+		colors: ['#ffd166', '#ff9f43', '#7dff9b'],
+		statsKey: 'gamecenter.stats.kuchyne',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#100a24';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const pw = m * 0.34;
+			const ph = m * 0.6;
+			const y0 = h / 2 - ph / 2;
+			const lx = w / 2 - pw * 1.25;
+			const rx = w / 2 + pw * 0.25;
+			const phones: [number, string][] = [
+				[lx, '#55f6ff'],
+				[rx, '#ff4fd8'],
+			];
+			for (const [x, color] of phones) {
+				ctx.fillStyle = '#1d1438';
+				ctx.fillRect(x, y0, pw, ph);
+				ctx.strokeStyle = color;
+				ctx.lineWidth = Math.max(2, m * 0.012);
+				ctx.strokeRect(x, y0, pw, ph);
+			}
+			// a pan on the left phone, a plate on the right one
+			ctx.fillStyle = '#15131f';
+			ctx.beginPath();
+			ctx.arc(lx + pw / 2, y0 + ph * 0.3, pw * 0.3, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#f2f0ff';
+			ctx.beginPath();
+			ctx.ellipse(rx + pw / 2, y0 + ph * 0.7, pw * 0.36, pw * 0.2, 0, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#e09a47';
+			ctx.beginPath();
+			ctx.ellipse(rx + pw / 2, y0 + ph * 0.68, pw * 0.22, pw * 0.1, 0, Math.PI, 0);
+			ctx.fill();
+			// the patty flies from the pan to the plate and back again
+			const k = (t * 0.45) % 1;
+			const sx = lx + pw / 2;
+			const sy = y0 + ph * 0.3;
+			const ex = rx + pw / 2;
+			const ey = y0 + ph * 0.66;
+			const x = sx + (ex - sx) * k;
+			const y = sy + (ey - sy) * k - Math.sin(k * Math.PI) * ph * 0.45;
+			ctx.fillStyle = '#6b3a1e';
+			ctx.beginPath();
+			ctx.ellipse(x, y, pw * 0.2, pw * 0.08, k * 6, 0, TAU);
+			ctx.fill();
+			ctx.fillStyle = '#ffd166';
+			for (let i = 1; i < 6; i++) {
+				const q = k - i * 0.04;
+				if (q < 0) break;
+				ctx.globalAlpha = 0.5 - i * 0.08;
+				ctx.beginPath();
+				ctx.arc(
+					sx + (ex - sx) * q,
+					sy + (ey - sy) * q - Math.sin(q * Math.PI) * ph * 0.45,
+					m * 0.012,
+					0,
+					TAU,
+				);
+				ctx.fill();
+			}
+			ctx.globalAlpha = 1;
+		},
+	},
+	{
+		id: 'jadro',
+		online: 'live',
+		title: 'OBRANA JÁDRA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Spolu ubraňte jádro před 10 vlnami.',
+		description:
+			'Kooperativní akční hra jen online pro 2 až 4 hráče. Každý točí štítem kolem společného jádra: bílé střely chytí kdokoli, barevné jen štít té barvy a bombu jen dva štíty naráz. Od 6. vlny se barvy prohodí, takže se musíte domlouvat. Přežijte 10 vln.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Štít pod prstem',
+			'Barevné střely a bomby',
+			'10 vln, sdílené body',
+		],
+		en: {
+			tagline: 'Defend the core together for 10 waves.',
+			description:
+				'A cooperative online-only action game for 2 to 4 players. Everyone spins a shield around a shared core: white shots can be caught by anyone, coloured ones only by the shield of that colour, and bombs need two shields at once. From wave 6 the colours swap, so talk to each other. Survive 10 waves.',
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'Shield under your finger',
+				'Coloured shots and bombs',
+				'10 waves, shared score',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/jadro/index.html',
+		colors: ['#ffd166', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.jadro',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0b0820';
+			ctx.fillRect(0, 0, w, h);
+			const cx = w / 2;
+			const cy = h / 2;
+			const m = Math.min(w, h);
+			const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, m * 0.16);
+			g.addColorStop(0, '#fff2c4');
+			g.addColorStop(0.45, '#ffd166');
+			g.addColorStop(1, 'rgba(255,209,102,0)');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(cx, cy, m * 0.16, 0, TAU);
+			ctx.fill();
+			const R = m * 0.27;
+			ctx.lineCap = 'round';
+			ctx.lineWidth = Math.max(3, m * 0.035);
+			const shields: [string, number][] = [
+				['#55f6ff', t * 0.9],
+				['#ff4fd8', -t * 0.7 + 2.5],
+			];
+			for (const [c, a] of shields) {
+				ctx.strokeStyle = c;
+				ctx.beginPath();
+				ctx.arc(cx, cy, R, a - 0.5, a + 0.5);
+				ctx.stroke();
+			}
+			for (let i = 0; i < 6; i++) {
+				const a = i * 1.7 + 0.3;
+				const r = m * (0.48 - ((t * 0.25 + i / 6) % 1) * 0.2);
+				ctx.fillStyle = i % 3 === 0 ? '#55f6ff' : i % 3 === 1 ? '#ff4fd8' : '#fff';
+				ctx.beginPath();
+				ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, m * 0.018, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'souboj',
+		online: 'live',
+		title: 'TANKOVÝ SOUBOJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Tanky v bludišti, střely se odrážejí.',
+		description:
+			'Akční hra jen online pro 2 až 4 hráče. Malé tanky v bludišti viděném shora: levý palec řídí, pravý míří a střílí. Střely se odrážejí od zdí a můžou se vrátit i na tebe. Poslední tank v kole bere bod, každé kolo je nové bludiště, hraje se do 5 bodů.',
+		genres: ['Jen online', 'Akce', '2–4 hráči'],
+		features: [
+			'2–4 hráči naráz',
+			'Dva palce: jízda a míření',
+			'Odrážející se střely',
+			'Nové bludiště každé kolo',
+		],
+		en: {
+			tagline: 'Tanks in a maze, bouncing shots.',
+			description:
+				'An online-only action game for 2 to 4 players. Small tanks in a maze seen from above: the left thumb drives, the right one aims and fires. Shots bounce off the walls and can come back at you. The last tank in a round scores, every round has a new maze, first to 5 points.',
+			genres: ['Online only', 'Action', '2–4 players'],
+			features: [
+				'2–4 players at once',
+				'Two thumbs: drive and aim',
+				'Bouncing shots',
+				'A new maze every round',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/souboj/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.souboj',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0e0b2a';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const s = m / 6;
+			const ox = (w - s * 6) / 2;
+			const oy = (h - s * 6) / 2;
+			ctx.strokeStyle = '#55f6ff';
+			ctx.lineWidth = Math.max(2, s * 0.14);
+			ctx.lineCap = 'square';
+			const walls: [number, number, number, number][] = [
+				[0, 0, 6, 0],
+				[6, 0, 6, 6],
+				[6, 6, 0, 6],
+				[0, 6, 0, 0],
+				[2, 0, 2, 2],
+				[0, 4, 3, 4],
+				[4, 2, 4, 5],
+				[4, 2, 6, 2],
+			];
+			ctx.beginPath();
+			for (const [a, b, c, d] of walls) {
+				ctx.moveTo(ox + a * s, oy + b * s);
+				ctx.lineTo(ox + c * s, oy + d * s);
+			}
+			ctx.stroke();
+			const tank = (x: number, y: number, a: number, c: string) => {
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.rotate(a);
+				ctx.fillStyle = c;
+				ctx.fillRect(-s * 0.32, -s * 0.26, s * 0.64, s * 0.52);
+				ctx.fillStyle = '#fff';
+				ctx.fillRect(0, -s * 0.07, s * 0.5, s * 0.14);
+				ctx.restore();
+			};
+			tank(ox + s * 1, oy + s * 1, 0.6 + Math.sin(t) * 0.3, '#ff4fd8');
+			tank(ox + s * 5, oy + s * 5, Math.PI + 0.5 + Math.sin(t * 1.2) * 0.3, '#ffd166');
+			// a bouncing shot
+			const k = (t * 0.35) % 1;
+			const bx = k < 0.5 ? 1.4 + k * 2 * 2.2 : 3.6 - (k - 0.5) * 2 * 1.6;
+			const by = k < 0.5 ? 1.3 + k * 2 * 1.2 : 2.5 + (k - 0.5) * 2 * 2.2;
+			ctx.fillStyle = '#fff';
+			ctx.beginPath();
+			ctx.arc(ox + bx * s, oy + by * s, s * 0.08, 0, TAU);
+			ctx.fill();
+		},
+	},
+	{
+		id: 'barvy',
+		online: 'live',
+		title: 'BAREVNÁ BITVA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Kudy jedeš, tudy maluješ.',
+		description:
+			'Akční hra jen online pro 2 až 6 hráčů. Každý je kulička se svou barvou a palcem ji řídí po hřišti, kudy jede, tudy maluje, i přes barvu ostatních. Bomby, turbo a široký štětec zamíchají pořadím. Po 90 sekundách vyhrává největší zabarvená plocha.',
+		genres: ['Jen online', 'Akce', '2–6 hráčů'],
+		features: ['2–6 hráčů naráz', 'Páčka pod palcem', 'Bomby, turbo a štětec', 'Kolo za 90 sekund'],
+		en: {
+			tagline: 'Wherever you roll, you paint.',
+			description:
+				'An online-only action game for 2 to 6 players. Everyone is a ball with their own colour, steered with a thumb; wherever it rolls it paints, even over the others. Bombs, turbo and a wide brush shake up the order. After 90 seconds the biggest painted area wins.',
+			genres: ['Online only', 'Action', '2–6 players'],
+			features: [
+				'2–6 players at once',
+				'Thumb stick',
+				'Bombs, turbo and brush',
+				'90-second rounds',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/barvy/index.html',
+		colors: ['#ff4fd8', '#55f6ff', '#ffd166'],
+		statsKey: 'gamecenter.stats.barvy',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#0d0a22';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const blobs: [string, number, number, number][] = [
+				['#55f6ff', 0.3, 0.35, 0],
+				['#ff4fd8', 0.68, 0.62, 2],
+				['#ffd166', 0.72, 0.28, 4],
+			];
+			for (const [c, bx, by, ph] of blobs) {
+				const r = m * (0.2 + 0.03 * Math.sin(t * 1.3 + ph));
+				ctx.fillStyle = c;
+				ctx.globalAlpha = 0.8;
+				ctx.beginPath();
+				for (let i = 0; i <= 24; i++) {
+					const a = (i / 24) * TAU;
+					const rr = r * (1 + 0.12 * Math.sin(a * 5 + t + ph));
+					const x = w * bx + Math.cos(a) * rr;
+					const y = h * by + Math.sin(a) * rr;
+					if (i) ctx.lineTo(x, y);
+					else ctx.moveTo(x, y);
+				}
+				ctx.fill();
+				ctx.globalAlpha = 1;
+				const px = w * bx + Math.cos(t * 1.5 + ph) * r * 0.9;
+				const py = h * by + Math.sin(t * 1.5 + ph) * r * 0.9;
+				ctx.fillStyle = '#fff';
+				ctx.beginPath();
+				ctx.arc(px, py, m * 0.045, 0, TAU);
+				ctx.fill();
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(px, py, m * 0.032, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'hokej',
+		online: 'live',
+		title: 'VZDUŠNÝ HOKEJ',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Souboj dvou mobilů o 7 gólů.',
+		description:
+			'Akční hra jen online pro dva. Každý vidí svou branku dole a prstem táhne pálku po své polovině stolu. Puk se odráží od mantinelů a s každým odpalem zrychluje, hvězda na středu dá na chvíli větší pálku. Kdo první dá 7 gólů, vyhrává.',
+		genres: ['Jen online', 'Akce', '2 hráči'],
+		features: ['Souboj dvou mobilů', 'Pálka za prstem', 'Puk, který zrychluje', 'Do 7 gólů'],
+		en: {
+			tagline: 'A duel of two phones, first to 7.',
+			description:
+				'An online-only action game for two. Each player sees their own goal at the bottom and drags a paddle around their half of the table. The puck bounces off the boards and speeds up with every hit, and a star at the centre gives a bigger paddle for a while. First to 7 goals wins.',
+			genres: ['Online only', 'Action', '2 players'],
+			features: [
+				'Two phones face off',
+				'Paddle follows your finger',
+				'Puck that speeds up',
+				'First to 7 goals',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/hokej/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#f4f6ff'],
+		statsKey: 'gamecenter.stats.hokej',
+		cover(ctx, w, h, t) {
+			const bg = ctx.createLinearGradient(0, 0, 0, h);
+			bg.addColorStop(0, '#0b1030');
+			bg.addColorStop(0.5, '#121a48');
+			bg.addColorStop(1, '#0b1030');
+			ctx.fillStyle = bg;
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+			ctx.lineWidth = Math.max(1, m * 0.01);
+			ctx.beginPath();
+			ctx.moveTo(0, h / 2);
+			ctx.lineTo(w, h / 2);
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(w / 2, h / 2, m * 0.16, 0, TAU);
+			ctx.stroke();
+			ctx.lineWidth = Math.max(3, m * 0.03);
+			for (const [y, c] of [
+				[h, '#55f6ff'],
+				[0, '#ff4fd8'],
+			] as [number, string][]) {
+				ctx.strokeStyle = c;
+				ctx.beginPath();
+				ctx.moveTo(w / 2 - m * 0.2, y);
+				ctx.lineTo(w / 2 + m * 0.2, y);
+				ctx.stroke();
+			}
+			// the puck flies between two paddles
+			const k = (t * 0.6) % 1;
+			const f = k < 0.5 ? k * 2 : 2 - k * 2;
+			const px = w / 2 + Math.sin(t * 1.7) * w * 0.25;
+			const py = h * (0.75 - 0.5 * f);
+			const disc = (x: number, y: number, r: number, c: string) => {
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, r, 0, TAU);
+				ctx.fill();
+				ctx.fillStyle = 'rgba(0,0,0,0.3)';
+				ctx.beginPath();
+				ctx.arc(x, y, r * 0.55, 0, TAU);
+				ctx.fill();
+			};
+			disc(w / 2 + Math.sin(t * 1.1) * w * 0.2, h * 0.82, m * 0.09, '#55f6ff');
+			disc(w / 2 + Math.sin(t * 1.3 + 1) * w * 0.2, h * 0.18, m * 0.09, '#ff4fd8');
+			ctx.fillStyle = '#f4f6ff';
+			ctx.beginPath();
+			ctx.arc(px, py, m * 0.05, 0, TAU);
+			ctx.fill();
+		},
+	},
+	{
+		id: 'sumo',
+		online: 'live',
+		title: 'SUMO ARÉNA',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Vystrč soupeře z plošiny.',
+		description:
+			'Akční hra jen online pro 2 až 6 hráčů. Jsi kulička na kruhové plošině: potáhni prstem jako prak, pusť a vystřel se do soupeřů. Kdo spadne, končí, plošina se zmenšuje a poslední na ní bere kolo. Zápas do 3 kol, jeden prst a hodně smíchu.',
+		genres: ['Jen online', 'Akce', '2–6 hráčů'],
+		features: ['2–6 hráčů naráz', 'Prak jedním prstem', 'Zmenšující se plošina', 'Zápas do 3 kol'],
+		en: {
+			tagline: 'Knock the others off the platform.',
+			description:
+				'An online-only action game for 2 to 6 players. You are a ball on a round platform: pull back like a slingshot, let go and launch into the others. Fall off and you are out; the platform shrinks and the last one on it takes the round. First to 3 rounds, one finger and lots of laughs.',
+			genres: ['Online only', 'Action', '2–6 players'],
+			features: [
+				'2–6 players at once',
+				'One-finger slingshot',
+				'Shrinking platform',
+				'First to 3 rounds',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/sumo/index.html',
+		colors: ['#ff4f6d', '#55f6ff', '#ff4fd8'],
+		statsKey: 'gamecenter.stats.sumo',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#05040f';
+			ctx.fillRect(0, 0, w, h);
+			const cx = w / 2;
+			const cy = h * 0.46;
+			const r = Math.min(w, h) * (0.36 - 0.03 * ((t * 0.2) % 1));
+			const g = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.1, cx, cy, r);
+			g.addColorStop(0, '#2b2160');
+			g.addColorStop(1, '#0e0b26');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(cx, cy, r, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#ff4f6d';
+			ctx.lineWidth = Math.max(2, r * 0.03);
+			ctx.stroke();
+			// two balls collide and bounce apart in a loop
+			const k = (t * 0.7) % 1;
+			const d = k < 0.5 ? (0.5 - k) * 2 : (k - 0.5) * 2.6;
+			const br = r * 0.16;
+			const balls: [string, number][] = [
+				['#55f6ff', -1],
+				['#ff4fd8', 1],
+			];
+			for (const [color, side] of balls) {
+				const x = cx + side * (br + d * r * 0.55);
+				const y = cy + side * d * r * 0.12;
+				const bg = ctx.createRadialGradient(x - br * 0.3, y - br * 0.35, br * 0.1, x, y, br);
+				bg.addColorStop(0, '#fff');
+				bg.addColorStop(0.35, color);
+				bg.addColorStop(1, '#0b0820');
+				ctx.fillStyle = bg;
+				ctx.beginPath();
+				ctx.arc(x, y, br, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'basty',
+		online: 'live',
+		title: 'BAŠTY',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Spolu postavte věže a ubraňte reaktor.',
+		description:
+			'Kooperativní tower defense jen online pro 2 až 4 hráče, dělaná na mobil. Nepřátelé jdou dvěma cestami, které se slévají k reaktoru. Každý hráč staví jiné věže (laser, plazma, mráz, blesk), takže žádnou vlnu neubrání sám: domlouvejte se, stavějte věže vedle sebe pro silnější spojení, vylepšujte si je navzájem a posílejte si zlato. 15 vln, tři mapy, dvě obtížnosti.',
+		genres: ['Jen online', 'Spolupráce', '2–4 hráči'],
+		features: [
+			'Hrajete spolu',
+			'Každý staví jiné věže',
+			'6 druhů nepřátel a bossové',
+			'15 vln, 3 mapy',
+		],
+		en: {
+			tagline: 'Build towers together and hold the reactor.',
+			description:
+				"A cooperative online-only tower defence for 2 to 4 players, made for phones. Enemies march down two roads that merge at the reactor. Every player builds different towers (laser, plasma, frost, lightning), so nobody holds a wave alone: talk, build next to each other for stronger links, upgrade each other's towers and send each other gold. 15 waves, three maps, two difficulties.",
+			genres: ['Online only', 'Co-op', '2–4 players'],
+			features: [
+				'Play together',
+				'A different tower set each',
+				'6 enemy kinds and bosses',
+				'15 waves, 3 maps',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/basty/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.basty',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#120d34';
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w / 7, h / 5);
+			const ox = (w - s * 7) / 2;
+			const oy = (h - s * 5) / 2;
+			const at = (x: number, y: number): [number, number] => [
+				ox + (x + 0.5) * s,
+				oy + (y + 0.5) * s,
+			];
+			// the road: two branches merge and run to the reactor
+			const road: [number, number][] = [
+				[0, 0],
+				[0, 2],
+				[3, 2],
+				[3, 4],
+				[6, 4],
+			];
+			const branch: [number, number][] = [
+				[6, 0],
+				[6, 2],
+				[3, 2],
+			];
+			ctx.lineJoin = 'round';
+			ctx.lineCap = 'round';
+			for (const path of [road, branch]) {
+				ctx.strokeStyle = '#231b5c';
+				ctx.lineWidth = s * 0.7;
+				ctx.beginPath();
+				path.forEach(([x, y], i) => (i ? ctx.lineTo(...at(x, y)) : ctx.moveTo(...at(x, y))));
+				ctx.stroke();
+			}
+			// reactor
+			const [rx, ry] = at(6, 4);
+			const glow = ctx.createRadialGradient(rx, ry, 0, rx, ry, s * 0.8);
+			glow.addColorStop(0, '#fff2c4');
+			glow.addColorStop(0.4, '#ffd166');
+			glow.addColorStop(1, 'rgba(255,209,102,0)');
+			ctx.fillStyle = glow;
+			ctx.fillRect(rx - s, ry - s, s * 2, s * 2);
+			// towers of two players, linked
+			const towers: [number, number, string, string][] = [
+				[1, 1, '#55f6ff', '#55f6ff'],
+				[2, 1, '#ff4fd8', '#ff4fd8'],
+				[4, 3, '#ffd166', '#55f6ff'],
+				[4, 1, '#7dff9b', '#ff4fd8'],
+			];
+			ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+			ctx.lineWidth = Math.max(2, s * 0.06);
+			ctx.beginPath();
+			ctx.moveTo(...at(1, 1));
+			ctx.lineTo(...at(2, 1));
+			ctx.stroke();
+			for (const [x, y, c, owner] of towers) {
+				const [cx, cy] = at(x, y);
+				ctx.fillStyle = '#0d0a2a';
+				ctx.strokeStyle = owner;
+				ctx.lineWidth = Math.max(2, s * 0.06);
+				ctx.fillRect(cx - s * 0.38, cy - s * 0.38, s * 0.76, s * 0.76);
+				ctx.strokeRect(cx - s * 0.38, cy - s * 0.38, s * 0.76, s * 0.76);
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(cx, cy, s * 0.18, 0, TAU);
+				ctx.fill();
+			}
+			// marching enemies along the road
+			const pts = road.slice(1).reduce<[number, number][]>(
+				(acc, p, i) => {
+					const a = road[i] ?? p;
+					for (let k = 1; k <= 8; k++)
+						acc.push([a[0] + ((p[0] - a[0]) * k) / 8, a[1] + ((p[1] - a[1]) * k) / 8]);
+					return acc;
+				},
+				[[0, 0]],
+			);
+			for (let i = 0; i < 4; i++) {
+				const k = Math.floor((t * 6 + i * 7) % pts.length);
+				const p = pts[k] ?? [0, 0];
+				const [ex, ey] = at(p[0], p[1]);
+				ctx.fillStyle = i === 2 ? '#ff9f43' : '#e8e6ff';
+				ctx.beginPath();
+				ctx.arc(ex, ey, s * 0.13, 0, TAU);
+				ctx.fill();
+			}
+			// a laser beam from the first tower
+			const k = Math.floor((t * 6) % pts.length);
+			const target = pts[k] ?? [0, 0];
+			const [bx, by] = at(1, 1);
+			const [tx, ty] = at(target[0], target[1]);
+			ctx.strokeStyle = 'rgba(85,246,255,0.7)';
+			ctx.lineWidth = Math.max(1.5, s * 0.05);
+			ctx.beginPath();
+			ctx.moveTo(bx, by);
+			ctx.lineTo(tx, ty);
+			ctx.stroke();
+		},
+	},
+	{
+		id: 'minigolf',
+		online: 'live',
+		title: 'MINIGOLF',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Stejná jamka pro všechny naráz.',
+		description:
+			'Minigolf jen online pro 2 až 6 hráčů, dělaný na mobil. Všichni hrají stejnou jamku najednou: potáhni prstem, pusť a míček letí. Míčky do sebe narážejí, takže soupeře můžeš odstrčit od jamky nebo rovnou do vody. Devět jamek s větrníky, kopcem, pískem, nárazníky, teleportem a pohyblivou závorou, nebo rychlovka na čtyři jamky.',
+		genres: ['Jen online', 'Sport', '2–6 hráčů'],
+		features: [
+			'Všichni hrají naráz',
+			'Míčky se srážejí',
+			'9 jamek s překážkami',
+			'Náhled dráhy při míření',
+		],
+		en: {
+			tagline: 'One hole, everybody at once.',
+			description:
+				'Online-only minigolf for 2 to 6 players, made for phones. Everyone plays the same hole at the same time: pull back, let go and the ball rolls. Balls collide, so you can knock the others away from the hole or straight into the water. Nine holes with windmills, a hill, sand, bumpers, a teleport and a moving gate, or a quick four-hole round.',
+			genres: ['Online only', 'Sports', '2–6 players'],
+			features: [
+				'Everybody plays at once',
+				'Balls collide',
+				'9 holes with obstacles',
+				'Aim with a path preview',
+			],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/minigolf/index.html',
+		colors: ['#2fae5f', '#ff4f6d', '#55f6ff'],
+		statsKey: 'gamecenter.stats.minigolf',
+		cover(ctx, w, h, t) {
+			ctx.fillStyle = '#071a12';
+			ctx.fillRect(0, 0, w, h);
+			const m = Math.min(w, h);
+			const x0 = w / 2 - m * 0.42;
+			const y0 = h / 2 - m * 0.36;
+			const gw = m * 0.84;
+			const gh = m * 0.72;
+			// the green with a wooden border and mowing stripes
+			ctx.fillStyle = '#25984f';
+			ctx.fillRect(x0, y0, gw, gh);
+			ctx.fillStyle = 'rgba(255,255,255,0.05)';
+			for (let i = 0; i < 6; i += 2) ctx.fillRect(x0, y0 + (gh / 6) * i, gw, gh / 6);
+			ctx.strokeStyle = '#c98a4b';
+			ctx.lineWidth = Math.max(3, m * 0.03);
+			ctx.strokeRect(x0, y0, gw, gh);
+			// pond
+			ctx.fillStyle = '#2a8cf0';
+			ctx.fillRect(x0 + gw * 0.3, y0 + gh * 0.42, gw * 0.4, gh * 0.18);
+			// cup and flag
+			const cx = x0 + gw * 0.5;
+			const cy = y0 + gh * 0.2;
+			ctx.fillStyle = '#06110b';
+			ctx.beginPath();
+			ctx.arc(cx, cy, m * 0.03, 0, TAU);
+			ctx.fill();
+			ctx.strokeStyle = '#e8ecff';
+			ctx.lineWidth = Math.max(1.5, m * 0.008);
+			ctx.beginPath();
+			ctx.moveTo(cx, cy);
+			ctx.lineTo(cx, cy - m * 0.14);
+			ctx.stroke();
+			ctx.fillStyle = '#ff4f6d';
+			ctx.beginPath();
+			ctx.moveTo(cx, cy - m * 0.14);
+			ctx.lineTo(cx + m * 0.08, cy - m * 0.115 + Math.sin(t * 3) * m * 0.008);
+			ctx.lineTo(cx, cy - m * 0.09);
+			ctx.fill();
+			// windmill blades turning
+			const wx = x0 + gw * 0.18;
+			const wy = y0 + gh * 0.3;
+			ctx.lineWidth = Math.max(2, m * 0.018);
+			for (let i = 0; i < 4; i++) {
+				const a = t * 1.5 + (i * TAU) / 4;
+				ctx.strokeStyle = i % 2 ? '#f4f6ff' : '#ff5f7e';
+				ctx.beginPath();
+				ctx.moveTo(wx, wy);
+				ctx.lineTo(wx + Math.cos(a) * m * 0.08, wy + Math.sin(a) * m * 0.08);
+				ctx.stroke();
+			}
+			// two balls: one rolls around the pond towards the cup and bumps the other
+			const k = (t * 0.25) % 1;
+			const path: [number, number][] = [
+				[0.25, 0.85],
+				[0.15, 0.55],
+				[0.35, 0.3],
+				[0.5, 0.2],
+			];
+			const seg = Math.min(path.length - 2, Math.floor(k * (path.length - 1)));
+			const f = k * (path.length - 1) - seg;
+			const a = path[seg] ?? [0, 0];
+			const b = path[seg + 1] ?? a;
+			const bx = x0 + gw * (a[0] + (b[0] - a[0]) * f);
+			const by = y0 + gh * (a[1] + (b[1] - a[1]) * f);
+			const balls: [number, number, string][] = [
+				[bx, by, '#55f6ff'],
+				[x0 + gw * 0.75, y0 + gh * 0.8, '#ff4fd8'],
+			];
+			for (const [x, y, c] of balls) {
+				ctx.fillStyle = 'rgba(0,0,0,0.35)';
+				ctx.beginPath();
+				ctx.arc(x + m * 0.006, y + m * 0.012, m * 0.026, 0, TAU);
+				ctx.fill();
+				ctx.fillStyle = c;
+				ctx.beginPath();
+				ctx.arc(x, y, m * 0.026, 0, TAU);
+				ctx.fill();
+			}
+		},
+	},
+	{
+		id: 'vez',
+		online: 'live',
+		title: 'VĚŽ Z KOSTEK',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jedna věž, skutečná fyzika a kostky, které se nesmí zřítit.',
+		description:
+			'Online hra pro 2 až 4 hráče, dělaná na mobil. Střídáte se v pokládání kostek různých tvarů na jednu společnou věž se skutečnou fyzikou: posuneš prstem, otočíš, pustíš. V souboji ztrácí body ten, komu věž spadne, ve hře spolu stavíte co nejvyšší věž na tři životy. Fyzika vychází na všech telefonech stejně.',
+		genres: ['Jen online', 'Fyzika', '2–4 hráči'],
+		features: ['Skutečná fyzika', 'Souboj i spolupráce', '10 tvarů kostek', 'Na tahy, v klidu'],
+		en: {
+			tagline: 'One tower, real physics and blocks that must not fall.',
+			description:
+				'An online game for 2 to 4 players, made for phones. Take turns placing blocks of many shapes on one shared tower with real physics: drag, rotate, drop. In versus, whoever topples the tower loses points; in co-op you build the tallest tower you can on three lives. The physics comes out the same on every phone.',
+			genres: ['Online only', 'Physics', '2–4 players'],
+			features: ['Real physics', 'Versus and co-op', '10 block shapes', 'Turn based, relaxed'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/vez/index.html',
+		colors: ['#55f6ff', '#ff4fd8', '#ffd166'],
+		statsKey: 'gamecenter.stats.vez',
+		cover(ctx, w, h, t) {
+			const g = ctx.createLinearGradient(0, 0, 0, h);
+			g.addColorStop(0, '#0a0727');
+			g.addColorStop(1, '#2d1650');
+			ctx.fillStyle = g;
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w / 9, h / 8);
+			const cx = w / 2;
+			const base = h * 0.86;
+			// the cliff and the platform
+			ctx.fillStyle = '#3b2f6b';
+			ctx.beginPath();
+			ctx.moveTo(cx - s * 2.7, base);
+			ctx.lineTo(cx + s * 2.7, base);
+			ctx.lineTo(cx + s * 2, h);
+			ctx.lineTo(cx - s * 2.2, h);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = '#8b7cff';
+			ctx.fillRect(cx - s * 2.7, base - s * 0.12, s * 5.4, s * 0.12);
+			// the tower: x, y, width, height (in blocks), colour; the top one sways
+			const blocks: [number, number, number, number, string][] = [
+				[-1.5, 0, 3, 1, '#55f6ff'],
+				[-1.25, 1, 0.75, 2, '#ff4fd8'],
+				[0.5, 1, 0.75, 2, '#ffd166'],
+				[-2, 3, 4, 0.5, '#7dff9b'],
+				[-0.5, 3.5, 1, 1, '#ff4fd8'],
+			];
+			const sway = Math.sin(t * 1.6) * 0.06;
+			blocks.push([-1.4, 4.5, 2.8, 0.9, '#55f6ff']);
+			blocks.forEach(([x, y, bw, bh, c], i) => {
+				ctx.save();
+				ctx.translate(cx + (x + bw / 2) * s, base - s * 0.12 - (y + bh / 2) * s);
+				if (i === blocks.length - 1) ctx.rotate(sway);
+				ctx.fillStyle = '#07051a';
+				ctx.fillRect((-bw / 2) * s - 1.5, (-bh / 2) * s - 1.5, bw * s + 3, bh * s + 3);
+				ctx.fillStyle = c;
+				ctx.fillRect((-bw / 2) * s, (-bh / 2) * s, bw * s, bh * s);
+				ctx.fillStyle = 'rgba(255,255,255,0.35)';
+				ctx.fillRect((-bw / 2) * s + 3, (-bh / 2) * s + 3, bw * s - 6, Math.max(1.5, s * 0.07));
+				ctx.restore();
+			});
+			// the next block hovering above, with its drop guide
+			const hx = cx + Math.sin(t * 0.9) * s * 1.2;
+			const hy = base - s * 7.2;
+			ctx.strokeStyle = 'rgba(255,209,102,0.45)';
+			ctx.setLineDash([4, 5]);
+			ctx.beginPath();
+			ctx.moveTo(hx, hy + s * 0.5);
+			ctx.lineTo(hx, base - s * 5.6);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.fillStyle = '#ffd166';
+			ctx.fillRect(hx - s, hy - s * 0.5, s * 2, s);
+		},
+	},
+	{
+		id: 'saboter',
+		online: 'live',
+		title: 'SABOTÉR',
+		group: 'puzzle',
+		category: 'party',
+		tagline: 'Jeden z vás potají kazí ponorku. Kdo?',
+		description:
+			'Hra na odhalování zrádce jen online pro 4 až 8 hráčů, dělaná na mobil. Posádka ponorky plní ve dvou stanovištích rychlé dotykové úkoly (kabely, ventil, kód, sonar, pojistky, tlakoměr), ale jeden z vás (v 6–8 hráčích dva) je tajný sabotér a stanoviště potají poškozuje. Po každé směně uvidíte, které stanoviště selhalo, a na poradě hlasujete, koho vyhodit. Role zná jen server, takže ji nikdo nevyčte ani z kódu.',
+		genres: ['Jen online', 'Zrádce mezi námi', '4–8 hráčů'],
+		features: ['Tajné role', '6 dotykových úkolů', 'Hlasování na poradě', 'Deník plavby'],
+		en: {
+			tagline: 'One of you is secretly wrecking the submarine. Who?',
+			description:
+				'An online-only hidden-traitor game for 4 to 8 players, made for phones. The submarine crew does quick touch tasks at two stations (wires, a valve, a code, sonar, breakers, a gauge), but one of you (two with 6–8 players) is a secret saboteur who quietly wrecks the station. After every shift you see which station failed, and at the meeting you vote whom to throw out. Only the server knows the roles, so nobody can read them from the code.',
+			genres: ['Online only', 'Hidden traitor', '4–8 players'],
+			features: ['Secret roles', '6 touch tasks', 'Meeting votes', 'Voyage logbook'],
+		},
+		statLabels: liveLabels,
+		record: liveRecord,
+		path: '/games/saboter/index.html',
+		colors: ['#3fe0c5', '#ff4f5e', '#1f6f8b'],
+		statsKey: 'gamecenter.stats.saboter',
+		cover(ctx, w, h, t) {
+			const sea = ctx.createLinearGradient(0, 0, 0, h);
+			sea.addColorStop(0, '#0a3442');
+			sea.addColorStop(1, '#020d14');
+			ctx.fillStyle = sea;
+			ctx.fillRect(0, 0, w, h);
+			const s = Math.min(w, h * 1.5);
+			const cx = w / 2 + Math.sin(t * 0.3) * s * 0.03;
+			const cy = h * 0.55 + Math.sin(t * 0.9) * s * 0.012;
+			// sonar rings spreading from the submarine
+			ctx.lineWidth = Math.max(1, s * 0.004);
+			for (let i = 0; i < 3; i++) {
+				const k = (t * 0.35 + i / 3) % 1;
+				ctx.strokeStyle = `rgba(63,224,197,${0.35 * (1 - k)})`;
+				ctx.beginPath();
+				ctx.arc(cx, cy, s * (0.1 + k * 0.45), 0, TAU);
+				ctx.stroke();
+			}
+			// hull and tower
+			const L = s * 0.32;
+			const H = s * 0.085;
+			ctx.fillStyle = '#145668';
+			ctx.strokeStyle = '#3fe0c5';
+			ctx.lineWidth = Math.max(1.5, s * 0.006);
+			ctx.beginPath();
+			ctx.roundRect(cx - L, cy - H, L * 2, H * 2, H);
+			ctx.fill();
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.roundRect(cx - L * 0.18, cy - H * 2, L * 0.32, H * 1.2, [H * 0.3, H * 0.3, 0, 0]);
+			ctx.fill();
+			ctx.stroke();
+			// portholes: the crew, and one that blinks red
+			const blink = Math.sin(t * 3) > 0.2;
+			for (let i = 0; i < 5; i++) {
+				const px = cx - L * 0.6 + i * L * 0.3;
+				const red = i === 3 && blink;
+				ctx.fillStyle = red ? '#ff4f5e' : '#55f6ff';
+				ctx.shadowColor = red ? '#ff4f5e' : '#55f6ff';
+				ctx.shadowBlur = s * 0.03;
+				ctx.beginPath();
+				ctx.arc(px, cy, H * 0.38, 0, TAU);
+				ctx.fill();
+			}
+			ctx.shadowBlur = 0;
+			// bubbles
+			ctx.fillStyle = 'rgba(183,255,233,0.35)';
+			for (let i = 0; i < 7; i++) {
+				const k = (t * 0.25 + i * 0.37) % 1;
+				ctx.beginPath();
+				ctx.arc(
+					cx - L * 1.05 + Math.sin(i * 9 + t) * s * 0.02,
+					cy - k * h * 0.6,
+					s * (0.006 + (i % 3) * 0.004),
+					0,
+					TAU,
+				);
+				ctx.fill();
+			}
 		},
 	},
 ];
